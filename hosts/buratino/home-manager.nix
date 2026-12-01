@@ -108,19 +108,18 @@ in
         unstable.claude-code
         unstable.claude-agent-acp
         # Agent multiplexer; herdr-mobile on the phone attaches to it over
-        # SSH (sshd.nix). Unstable: not in 26.05; >= 0.9 for the app's
-        # remote-api-bridge.
-        unstable.herdr
+        # SSH (sshd.nix); needs >= 0.9 for the app's remote-api-bridge.
+        herdr
         # The newer stack: herdr-core (`hc`) runs the terminals, the desktop
         # app and the official phone app (dev.herdr.app) attach to it. A
         # separate server from the TUI above: agents started in one don't
         # show in the other. `hc update` can't replace a store path; update
         # through nixpkgs.
-        unstable.herdr-core
-        unstable.herdr-desktop
+        herdr-core
+        herdr-desktop
         # Shell history + agent threads, synced to tortila (svc:atuin).
-        # Unstable for Threads (>= 18.24). Config is in chezmoi.
-        unstable.atuin
+        # Threads need >= 18.24. Config is in chezmoi.
+        atuin
         bubblewrap
         # Desktop client for tortila's T3 Code (Connections → Add environment).
         # Unwrapped: the wrapper only adds agent CLIs (codex, gh, git) for a

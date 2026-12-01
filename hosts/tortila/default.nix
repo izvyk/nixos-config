@@ -37,14 +37,6 @@ in
     ../../modules/nixpkgs-overlay.nix
 
     inputs.agenix.nixosModules.default
-
-    # Import the updated module directly from the unstable source tree
-    "${inputs.nixpkgs-unstable}/nixos/modules/services/web-apps/stirling-pdf.nix"
-  ];
-
-  # Ignore the built-in stable module to prevent conflicts
-  disabledModules = [
-    "services/web-apps/stirling-pdf.nix"
   ];
 
   nixpkgs = {

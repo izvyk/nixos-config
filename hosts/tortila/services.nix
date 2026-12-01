@@ -214,9 +214,6 @@ in
   # Tailnet-only via svc:atuin (network.nix).
   services.atuin = {
     enable = true;
-    # Threads need clients >= 18.24; stable has 18.15. Back to the default
-    # package once nixos-26.11 ships >= 18.24.
-    package = pkgs.unstable.atuin;
     host = "127.0.0.1";
     port = 2215;
     # Closed: the one account exists. Otherwise any tailnet peer that may
@@ -275,7 +272,6 @@ in
 
   services.stirling-pdf = {
     enable = true;
-    package = pkgs.unstable.stirling-pdf;
     environment = {
       SERVER_PORT = 2211;
     };

@@ -33,16 +33,9 @@ in
     ../../modules/upd.nix
     ../../modules/nixpkgs-overlay.nix
 
-    # fontconfig.aliases only exists in unstable
-    "${inputs.nixpkgs-unstable}/nixos/modules/config/fonts/fontconfig.nix"
-
     inputs.agenix.nixosModules.default
     # nix-locate and fish's command-not-found hint, with a prebuilt database.
     inputs.nix-index-database.nixosModules.nix-index
-  ];
-
-  disabledModules = [
-    "config/fonts/fontconfig.nix"
   ];
 
   time.timeZone = "Europe/Berlin";

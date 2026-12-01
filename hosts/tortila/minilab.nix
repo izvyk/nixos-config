@@ -124,11 +124,10 @@ in
 
           # Developing metal-stack components here, e.g. with Zed's remote
           # development (below). There's no nix inside the VM, so the
-          # toolchain comes with it. metal-stack's go.mod files want Go 1.27,
-          # which only unstable has.
-          unstable.go
-          unstable.gopls
-          unstable.delve
+          # toolchain comes with it. metal-stack's go.mod files want Go 1.27.
+          go
+          gopls
+          delve
           gcc # cgo
         ];
         # metal-core reaches libpcap through cgo (gopacket); go build and

@@ -56,7 +56,7 @@ in
         # The same build as buratino's (shared flake.lock), so the app finds a
         # core it can use and has nothing to copy over. `hc update` can't
         # replace a store path; update through nixpkgs.
-        pkgs.unstable.herdr-core
+        pkgs.herdr-core
         pkgs.git
         pkgs.gh
       ];

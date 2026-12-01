@@ -464,9 +464,8 @@
         gnomeExtensions.middle-click-to-close-in-overview
         # gnomeExtensions.simple-break-reminder
         gnomeExtensions.vicinae
-        # From unstable: stable's version 9 doesn't declare support for Shell 50.
         # It only resets by itself on ActiveChanged, so on-lock also calls it.
-        unstable.gnomeExtensions.keyboard-reset
+        gnomeExtensions.keyboard-reset
         # gnomeExtensions.brightness-control-using-ddcutil
         gnomeExtensions.touchpad-gesture-customization
         gnomeExtensions.rounded-window-corners-reborn
