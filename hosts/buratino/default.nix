@@ -336,7 +336,7 @@ in
     tmux
     gparted
 
-    unstable.android-tools
+    android-tools
 
     man-pages # Provides Linux programmer's manual
     man-pages-posix # Optional, but highly recommended for standard POSIX API docs

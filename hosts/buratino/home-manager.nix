@@ -132,7 +132,7 @@ in
         # unstable.pi-coding-agent
         # unstable.antigravity-ide
         lazygit
-        unstable.yazi
+        yazi
         # gnumake
         # gcc
         # glibc.static
@@ -141,10 +141,10 @@ in
         # zoom-us
         libnotify
 
-        unstable.swayimg
-        unstable.libheif
+        swayimg
+        libheif
         parallel
-        unstable.imagemagickBig
+        imagemagickBig
         # unzip
         dotool
         tesseract-ocr
@@ -164,9 +164,9 @@ in
         unstable.devenv
         gocryptfs
         obsidian
-        unstable.tuxguitar
+        tuxguitar
         gnome-podcasts
-        unstable.cassette
+        cassette
 
         # snapshotScript
       ];
