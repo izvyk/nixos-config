@@ -134,7 +134,6 @@ in
     };
     initrd = {
       systemd = {
-        enable = true;
         network = {
           enable = true;
           networks."10-ethernet" = {

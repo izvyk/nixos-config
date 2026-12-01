@@ -706,11 +706,7 @@ in
     plymouth.enable = true;
     # Sensor hub driver; this laptop reports no sensors.
     blacklistedKernelModules = [ "amd_sfh" ];
-    initrd = {
-      verbose = false;
-      systemd.enable = true;
-      compressor = "${pkgs.zstd}/bin/zstd -19 -T0";
-    };
+    initrd.compressor = "${pkgs.zstd}/bin/zstd -19 -T0";
     kernel.sysctl = {
       # SysRq: enable F R E I S U B
       "kernel.sysrq" = 244;
