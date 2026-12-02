@@ -147,22 +147,6 @@
                 fi
               '';
             }
-            {
-              name = "suspend-on-display-off";
-              bus = "session";
-              sender = "org.gnome.Mutter.DisplayConfig";
-              interface = "org.gnome.Mutter.DisplayConfig";
-              property = "PowerSaveMode";
-              operator = ">";
-              expected_value = "0";
-              only_on_change = true;
-              argv = script ''
-                # Keep running while docked with the lid closed.
-                ${pkgs.systemd}/bin/systemctl --user --quiet is-active dock-mode.service && exit 0
-
-                ${pkgs.systemd}/bin/systemctl --no-block suspend-then-hibernate
-              '';
-            }
           ];
         };
 
@@ -235,7 +219,8 @@
         };
 
         "org/gnome/settings-daemon/plugins/media-keys" = {
-          screensaver = [ "F21" ];
+          # F21 is lock-and-sleep (custom9).
+          screensaver = [ ];
           help = [ ];
           home = [ "<Super>e" ];
           www = [ "<Super>w" ];
@@ -253,7 +238,16 @@
             "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom6/"
             "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom7/"
             "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom8/"
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom9/"
           ];
+        };
+
+        # GNOME locks the screen (animated) before every sleep and holds the
+        # sleep until it's done, so asking for sleep is lock-and-sleep in one.
+        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom9" = {
+          binding = "F21";
+          command = "${pkgs.systemd}/bin/systemctl suspend-then-hibernate";
+          name = "Lock and sleep";
         };
 
         "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0" = {
@@ -389,8 +383,9 @@
         };
         "org/gnome/settings-daemon/plugins/power" = {
           power-button-action = "nothing";
-          sleep-inactive-ac-timeout = 315;
-          sleep-inactive-battery-timeout = 315;
+          # gsd can only do a plain suspend; logind's IdleAction sleeps instead.
+          sleep-inactive-ac-type = "nothing";
+          sleep-inactive-battery-type = "nothing";
         };
 
         "org/gnome/desktop/session".idle-delay = 300;

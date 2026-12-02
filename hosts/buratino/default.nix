@@ -589,8 +589,6 @@ in
     powerOnBoot = false; # only enable manually when needed to save power & for security
     settings = {
       General = {
-        # Явно разрешаем профили Source (отдавать звук) и Sink (принимать звук)
-        Enable = "Source,Sink,Media,Socket";
         # Экспериментальный флаг часто необходим для включения расширенных кодеков
         # и передачи информации о заряде батареи
         Experimental = true;
@@ -625,6 +623,12 @@ in
     # lidSwitchDocked = "ignore";
     HandleLidSwitchExternalPower = "suspend-then-hibernate";
     # HandleSuspendKey = "suspend-then-hibernate";
+    # GNOME marks the session idle when it blanks the screen (idle-delay).
+    # The delay must stay well above the few seconds of monotonic time a
+    # sleep takes: right after a wake-up the session is still marked idle
+    # until mutter resets its idle time, and a shorter delay could sleep again.
+    IdleAction = "suspend-then-hibernate";
+    IdleActionSec = "15s";
   };
 
   systemd.sleep.settings.Sleep = {
@@ -654,8 +658,10 @@ in
     # USB-Hub
     ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="214b", ATTR{idProduct}=="7260", ATTR{power/autosuspend}="-1", ATTR{power/control}="on"
 
-    # Mouse: no wakeup
-    ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", DRIVERS=="usb", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c548", ATTR{power/wakeup}="disabled"
+    # Mouse receiver: no wakeup. persist=0: after hibernation the kernel
+    # re-enumerates it instead of resetting it in place, so logid sees a new
+    # device and re-applies the button diversion (thumb gestures).
+    ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", DRIVERS=="usb", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c548", ATTR{power/wakeup}="disabled", ATTR{power/persist}="0"
   '';
 
   systemd.tmpfiles.rules = [

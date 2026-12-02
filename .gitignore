@@ -22,6 +22,7 @@
 !.gitattributes
 !README.md
 !LICENSE
+!hosts/*/log-findings.md
 
 # Allow lua files
 !*.lua

@@ -178,6 +178,11 @@ in
           autoStart = true;
           target = "graphical-session.target";
         };
+        # vicinae-server writes ~/.mozilla/native-messaging-hosts/
+        # com.vicinae.vicinae.json itself at every start. The Home Manager copy
+        # (on by default for stateVersion < 26.11) then can't be linked, and
+        # the whole activation fails.
+        enableFirefoxIntegration = false;
       };
 
       # This value determines the Home Manager release that your configuration is

@@ -266,6 +266,9 @@ in
     };
   };
 
+  # keyd installs exit() itself as its SIGTERM handler (`signal(SIGTERM, exit)`
+  # in keyd.c), so a clean stop exits with 15, the signal number.
+  systemd.services.keyd.serviceConfig.SuccessExitStatus = [ 15 ];
   services.logiops = {
     enable = true;
     # package = pkgs.unstable.logiops;

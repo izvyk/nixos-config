@@ -28,46 +28,8 @@ let
     '';
   };
 
-  # Builds a { writer, wrapper } pair for one camera-auth transition.
-  # writer: minimal, hardcoded, root-only script (the only thing doas ever runs)
-  # wrapper: unprivileged script - checks, elevates writer, logs as the real user
-  mkCamAction =
-    { value, verb }:
-    let
-      writer = pkgs.writeShellScriptBin "cam-write-${value}" ''
-        ${pkgs.coreutils}/bin/echo ${value} > ${authFile}
-      '';
-
-      wrapper = pkgs.writeShellApplication {
-        name = "cam-${verb}";
-        text = ''
-          if [ ! -e ${authFile} ]; then
-            ${dockLog "camera under ${authFile} not found, skipping"}
-            exit 0
-          fi
-
-          if /run/wrappers/bin/doas ${writer}/bin/cam-write-${value}; then
-            ${dockLog "camera ${verb}d"}
-          else
-            ${dockLog "camera ${verb} failed"}
-          fi
-        '';
-      };
-    in
-    {
-      inherit writer wrapper;
-    };
-
-  camActions = {
-    off = mkCamAction {
-      value = "0";
-      verb = "unauthorize";
-    };
-    on = mkCamAction {
-      value = "1";
-      verb = "authorize";
-    };
-  };
+  cameraUnit = "dock-camera-off.service";
+  systemctl = "${pkgs.systemd}/bin/systemctl";
 
   # dockInterceptorSrc = builtins.fetchGit {
   #   url = "https://github.com/izvyk/dock-monitor.git";
@@ -142,9 +104,9 @@ in
       };
       Service = {
         Type = "simple";
-        ExecStartPre = "!${lib.getExe camActions.off.wrapper}";
+        ExecStartPre = "${systemctl} start ${cameraUnit}";
         ExecStart = lib.getExe reserveWrapper;
-        ExecStopPost = "!${lib.getExe camActions.on.wrapper}";
+        ExecStopPost = "${systemctl} stop ${cameraUnit}";
         Restart = "on-failure";
         RestartSec = "1";
 
@@ -155,14 +117,29 @@ in
     };
   };
 
-  security.doas.extraRules = lib.mkAfter (
-    map (action: {
-      users = [ username ];
-      cmd = lib.getExe action.writer;
-      args = [ ];
-      noPass = true;
-    }) (lib.attrValues camActions)
-  );
+  # Active while docked: the internal camera is deauthorized (USB-level off).
+  systemd.services.dock-camera-off = {
+    description = "Dock mode: internal camera off";
+    unitConfig.ConditionPathExists = authFile;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.bash}/bin/sh -c 'echo 0 > ${authFile}'";
+      ExecStop = "${pkgs.bash}/bin/sh -c 'echo 1 > ${authFile}'";
+    };
+  };
+
+  # dock-mode (a user unit) may start and stop exactly that unit, nothing else.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          action.lookup("unit") == "${cameraUnit}" &&
+          (action.lookup("verb") == "start" || action.lookup("verb") == "stop") &&
+          subject.user == "${username}") {
+        return polkit.Result.YES;
+      }
+    });
+  '';
 
   # Stable device name
   services.udev.extraRules = ''
