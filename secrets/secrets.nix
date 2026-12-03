@@ -11,7 +11,6 @@ in
   "btrbk-ssh-key.age".publicKeys = [ laptopRoot ];
 
   # Server secrets
-  "home-wifi.psk.age".publicKeys = [ serverRoot ];
   "user-dev-password.age".publicKeys = [ serverRoot ];
   "homepage-env.age".publicKeys = [ serverRoot ];
   "cloudflared-oauth.age".publicKeys = [ serverRoot ];

@@ -37,41 +37,21 @@ in
 
   ### NICs
 
-  # Disable legacy wireless backend
+  # Wired only. No WiFi: no radio for anyone in range to talk to, and no
+  # LAN password on a box that runs untrusted agents. For maintenance away
+  # from the cable, USB tethering from a phone (or a USB Ethernet adapter)
+  # shows up as an en* link and is picked up by the network below.
   networking.useDHCP = false;
-  networking.wireless.enable = false;
-
-  # Direct agenix to drop the decrypted configuration exactly where iwd expects it.
-  # iwd escapes non-alphanumeric SSID filenames using '=' followed by the lowercase HEX bytes.
-  # '•••' -> '=e280a2e280a2e280a2.psk'
-  age.secrets.unicode_wifi = {
-    file = ../../secrets/home-wifi.psk.age;
-    path = "/var/lib/iwd/=e280a2e280a2e280a2.psk";
-    mode = "600";
-    owner = "root";
-    group = "root";
-    # Restart iwd daemon automatically when the secret changes
-    symlink = false;
-  };
-
-  networking.wireless.iwd = {
-    enable = true;
-    settings = {
-      General = {
-        # Rely on systemd-networkd for DHCP orchestration
-        EnableNetworkConfiguration = false;
-      };
-    };
-  };
 
   systemd.network = {
     enable = true;
 
-    # Wait for any routable interface before marking network-online.target as successful
+    # Online as soon as one link is routable: at the table eno1 has no
+    # carrier and only the tethered phone is up.
     wait-online.anyInterface = true;
 
     networks."10-ethernet" = {
-      # Match standard predictable ethernet interface naming schemes (like eno1)
+      # eno1, plus USB tethering / USB Ethernet adapters (enp0s20f0u…, enx…)
       matchConfig.Name = "en*";
 
       networkConfig = {
@@ -79,43 +59,6 @@ in
         IPv6PrivacyExtensions = "kernel";
       };
 
-      dhcpV4Config = {
-        # Lower metric (higher priority) than the 202 you set for wireless
-        RouteMetric = 100;
-      };
-
-      # Prefer wired over wireless for IPv6 as well. The default route on a
-      # home LAN arrives via Router Advertisements, so this is the knob that
-      # matters. (No dhcpV6Config here: this nixpkgs' networkd module does
-      # not accept RouteMetric in [DHCPv6], and DHCPv6 rarely carries routes
-      # anyway. No static gateway — RA installs the real one.)
-      ipv6AcceptRAConfig = {
-        RouteMetric = 100;
-      };
-
-      linkConfig.RequiredForOnline = "routable";
-    };
-
-    networks."20-wireless" = {
-      # Match standard predictable wireless interface naming schemes
-      matchConfig.Name = "wl*";
-
-      networkConfig = {
-        DHCP = "yes";
-        # Enable IPv6 Privacy Extensions to prevent hardware MAC tracking across networks
-        IPv6PrivacyExtensions = "kernel";
-      };
-
-      dhcpV4Config = {
-        # Use route metrics to prioritize wired interfaces over wireless if both are connected
-        RouteMetric = 202;
-      };
-
-      ipv6AcceptRAConfig = {
-        RouteMetric = 202;
-      };
-
-      # Ensure the interface is required to be operational before critical downstream daemons start
       linkConfig.RequiredForOnline = "routable";
     };
   };
@@ -191,7 +134,10 @@ in
     trustedInterfaces = [ ];
     # Allow the Tailscale UDP port through the firewall
     allowedUDPPorts = [ config.services.tailscale.port ];
-    # Loose RPF: host is multihomed (wired + wireless) and an exit node.
+    # Loose RPF dates from the wired + WiFi setup. With one uplink, strict
+    # should work for a server-only exit node (the tailscale module forces
+    # loose only for useRoutingFeatures client/both), but it is untested:
+    # switch in its own commit with logReversePathDrops on.
     checkReversePath = "loose";
     interfaces."tailscale0" = {
       # Only SSH: every app is served via Tailscale Services (svc:*).

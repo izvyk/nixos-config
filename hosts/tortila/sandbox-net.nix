@@ -17,8 +17,8 @@ in
   };
 
   config = {
-    # Masquerade sandbox traffic out of whichever uplink is active (eno1 or
-    # wlan0, hence no externalInterface).
+    # Masquerade sandbox traffic out of whichever uplink is active (eno1, or
+    # a tethered phone during maintenance, hence no externalInterface).
     networking.nat = {
       enable = true;
       internalInterfaces = config.sandbox.interfaces;
