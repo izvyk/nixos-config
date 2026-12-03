@@ -26,7 +26,7 @@ in
     ./network.nix
     ./virtualisation.nix
     ./hibernate-prep.nix
-    ./secure-boot.nix
+    ../../modules/secure-boot.nix
     ./ssh-touch-notify.nix
     ./sshd.nix
     ../../modules/neovim.nix
@@ -691,7 +691,7 @@ in
     zswap.enable = true;
     loader = {
       timeout = 0;
-      # lanzaboote (secure-boot.nix) installs systemd-boot and takes these
+      # lanzaboote (modules/secure-boot.nix) installs systemd-boot and takes these
       # settings.
       systemd-boot.consoleMode = "keep";
       systemd-boot.configurationLimit = 10;

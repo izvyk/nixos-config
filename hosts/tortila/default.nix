@@ -9,17 +9,13 @@
   ...
 }:
 let
-  # Define public keys once for strict reuse across OS access and initrd decryption
+  # Define public keys once for strict reuse across OS access
   mySshKeys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXxFYMJ2igPzcf0Zc3w1X/C7EJ/ql8F8wu2Z/V2RwZ7 philipp@mukosey.com" # laptop
   ];
   backupreaderSshKeys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJlSi2Gk+jQfi5oOO+/FLXPQIe2Iv65cLuQO9v1zsWoK philipp@mukosey.com"
   ];
-  # mySshKeysUnlock = [
-  #   "\"systemd-tty-ask-password-agent\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXxFYMJ2igPzcf0Zc3w1X/C7EJ/ql8F8wu2Z/V2RwZ7 philipp@mukosey.com"
-  # ];
-
 in
 {
   imports = [
@@ -28,6 +24,7 @@ in
     ./network.nix
     ../../modules/neovim.nix
     ../../modules/upd.nix
+    ../../modules/secure-boot.nix
     ./services.nix
     ./anki.nix
     ./sandbox-net.nix
@@ -117,7 +114,8 @@ in
     consoleLogLevel = 0;
     loader = {
       timeout = 0;
-      systemd-boot.enable = true;
+      # lanzaboote (modules/secure-boot.nix) installs systemd-boot and takes these
+      # settings.
       systemd-boot.consoleMode = "keep";
       systemd-boot.configurationLimit = 10;
       # No editing the kernel command line at the boot menu: `init=/bin/sh`
@@ -125,30 +123,16 @@ in
       systemd-boot.editor = false;
       efi.canTouchEfiVariables = true;
     };
-    initrd = {
-      systemd = {
-        network = {
-          enable = true;
-          networks."10-ethernet" = {
-            matchConfig.Name = "en*";
-            networkConfig.DHCP = "yes";
-          };
-        };
-      };
-      network = {
-        enable = true;
-        ssh = {
-          enable = true;
-          port = 2222; # Distinct port to avoid host key collisions with main OS SSHD
-          authorizedKeys = mySshKeys;
-          hostKeys = [ "/etc/nixos/initrd_ssh_host_ed25519_key" ];
-        };
-        # Post-login script to prompt for LUKS unlock immediately upon SSH connection
-        #       postCommands = ''
-        #         echo "cryptsetup-askpass; killall sshd" >> /root/.profile
-        #       '';
-      };
-    };
+    # cryptroot unlocks from the TPM, sealed to PCR 7 (Secure Boot state and
+    # our enrolled keys), so the server comes back up unattended after power
+    # loss or a kernel update. Only kernels signed with our keys get the key;
+    # a tampered /boot or Secure Boot switched off falls back to the LUKS
+    # passphrase, typed at the console (no SSH unlock in the initrd).
+    # systemd-cryptsetup picks up the TPM token from the LUKS header by
+    # itself. One-time, after Secure Boot is enabled, as root:
+    #   systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-uuid/854c58ed-ff29-4017-806d-132916519a5d
+    # Re-enroll (--wipe-slot=tpm2) after changing Secure Boot keys or a
+    # firmware update that changes PCR 7.
     kernel.sysctl = {
       "net.ipv4.ip_forward" = 1;
       "net.ipv6.conf.all.forwarding" = 1;

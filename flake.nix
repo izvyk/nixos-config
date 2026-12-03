@@ -22,7 +22,7 @@
       inputs.nixpkgs.follows = "nixpkgs-stable";
     };
 
-    # Secure Boot for buratino. Not in nixpkgs; pinned to a release tag.
+    # Secure Boot (modules/secure-boot.nix). Not in nixpkgs; pinned to a release tag.
     lanzaboote = {
       url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs-stable";
