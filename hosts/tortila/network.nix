@@ -50,6 +50,17 @@ in
     # carrier and only the tethered phone is up.
     wait-online.anyInterface = true;
 
+    # NixOS containers (privateNetwork) set up the host side of their ve-*
+    # link themselves (hostAddress, route to localAddress). Left managed,
+    # systemd's built-in 80-container-ve.network claims the link: it adds
+    # its own DHCP-server range and, whenever networkd restarts (any deploy
+    # that changes network config), removes the container's address and
+    # route, cutting herdr/t3code off until they are restarted.
+    networks."05-nixos-containers" = {
+      matchConfig.Name = "ve-*";
+      linkConfig.Unmanaged = true;
+    };
+
     networks."10-ethernet" = {
       # eno1, plus USB tethering / USB Ethernet adapters (enp0s20f0u…, enx…)
       matchConfig.Name = "en*";
