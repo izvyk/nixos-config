@@ -6,6 +6,36 @@
   ...
 }:
 
+let
+  # GNOME 51 support that upstream has (merged or in a PR) but
+  # extensions.gnome.org doesn't ship yet. Drop each once nixpkgs has a
+  # release listing 51.
+  withShell51 =
+    ext:
+    ext.overrideAttrs (old: {
+      nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.jq ];
+      postInstall = (old.postInstall or "") + ''
+        m=$out/share/gnome-shell/extensions/${ext.extensionUuid}/metadata.json
+        jq '."shell-version" += ["51"]' "$m" > "$m.tmp"
+        mv "$m.tmp" "$m"
+      '';
+    });
+
+  # GNOME 50 dropped St.BoxLayout.set_vertical(); kgshank/gse-disconnect-wifi
+  # PR #49 moves to `orientation`.
+  disconnect-wifi = withShell51 (
+    pkgs.gnomeExtensions.disconnect-wifi.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        (pkgs.fetchpatch {
+          url = "https://github.com/kgshank/gse-disconnect-wifi/compare/45637efd3dd42343ed49ae24a55d35bd139c9ba1...d231cf164f75ef39e07108531fbe9fb7236b64c0.diff";
+          includes = [ "extension.js" ];
+          stripLen = 1;
+          hash = "sha256-dCy/U+3HepGmi4nPPaaxNRwTk5nqF2ODCEkjdDzSpW4=";
+        })
+      ];
+    })
+  );
+in
 {
 
   # imports = [
@@ -404,11 +434,11 @@
         gnomeExtensions.caffeine
         gnomeExtensions.brightness-control-using-ddcutil
         # gnomeExtensions.clipboard-indicator
-        gnomeExtensions.disconnect-wifi
-        gnomeExtensions.do-not-disturb-while-screen-sharing-or-recording
+        disconnect-wifi
+        (withShell51 gnomeExtensions.do-not-disturb-while-screen-sharing-or-recording)
         gnomeExtensions.gsconnect
         # gnomeExtensions.windownavigator
-        gnomeExtensions.pip-on-top
+        (withShell51 gnomeExtensions.pip-on-top)
         gnomeExtensions.color-picker
         # gnomeExtensions.gocr
         # gnomeExtensions.shotzy

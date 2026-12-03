@@ -150,7 +150,9 @@ in
           "*"
           # "0000:0000"
           # "046d:c548"
-          "-1050:*" # exclude Yubikeys
+          # Exclude every Yubico device. keyd has no wildcards in ids but
+          # matches by prefix, so the vendor id alone covers all of them.
+          "-1050:"
           "-0000:0006"
         ];
         settings = {
