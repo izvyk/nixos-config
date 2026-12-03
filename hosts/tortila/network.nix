@@ -134,11 +134,18 @@ in
     trustedInterfaces = [ ];
     # Allow the Tailscale UDP port through the firewall
     allowedUDPPorts = [ config.services.tailscale.port ];
-    # Loose RPF dates from the wired + WiFi setup. With one uplink, strict
-    # should work for a server-only exit node (the tailscale module forces
-    # loose only for useRoutingFeatures client/both), but it is untested:
-    # switch in its own commit with logReversePathDrops on.
-    checkReversePath = "loose";
+    # Strict RPF: a packet is dropped unless the route back to its source
+    # leaves through the interface it came in on, so nobody on the LAN can
+    # inject packets claiming a tailnet or container source address. Loose
+    # was only needed for the old wired + WiFi setup (two links on one
+    # subnet). The exit node doesn't need loose: peers' packets arrive on
+    # tailscale0 and route back via tailscale0 (table 52); internet replies
+    # return on the uplink they left from. The tailscale module forces loose
+    # only for useRoutingFeatures client/both, i.e. devices USING an exit
+    # node.
+    checkReversePath = true;
+    # Temporary, while verifying strict: `journalctl -k -g rpfilter`.
+    logReversePathDrops = true;
     interfaces."tailscale0" = {
       # Only SSH: every app is served via Tailscale Services (svc:*).
       # tailscaled receives the WireGuard traffic itself, terminates TLS
