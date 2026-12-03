@@ -129,10 +129,23 @@ in
     # a tampered /boot or Secure Boot switched off falls back to the LUKS
     # passphrase, typed at the console (no SSH unlock in the initrd).
     # systemd-cryptsetup picks up the TPM token from the LUKS header by
-    # itself. One-time, after Secure Boot is enabled, as root:
-    #   systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-uuid/854c58ed-ff29-4017-806d-132916519a5d
-    # Re-enroll (--wipe-slot=tpm2) after changing Secure Boot keys or a
-    # firmware update that changes PCR 7.
+    # itself.
+    #
+    # Also sealed to PCR 15 at its initial value (all zeros): every volume
+    # unlocked in the initrd extends PCR 15 with its volume key
+    # (tpm2-measure-pcr). Without that, an attacker could attach a fake LUKS
+    # volume with cryptroot's UUID, unlock it with their own passphrase, boot
+    # their own (signed-chain-intact) userspace and unseal our key, since
+    # PCR 7 still matches. With it, unlocking their volume first changes
+    # PCR 15 and the TPM refuses.
+    #
+    # One-time, after Secure Boot is enabled, as root:
+    #   systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto \
+    #     --tpm2-pcrs=7+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 \
+    #     /dev/disk/by-uuid/854c58ed-ff29-4017-806d-132916519a5d
+    # Re-enroll the same way after changing Secure Boot keys or a firmware
+    # update that changes PCR 7, then redo the LUKS header backup.
+    initrd.luks.devices."cryptroot".crypttabExtraOpts = [ "tpm2-measure-pcr=yes" ];
     kernel.sysctl = {
       "net.ipv4.ip_forward" = 1;
       "net.ipv6.conf.all.forwarding" = 1;
