@@ -34,6 +34,12 @@
       inputs.nixpkgs.follows = "nixpkgs-stable";
     };
 
+    # tortila: casting filter bot (hosts/tortila/casting-filter.nix).
+    casting-filter = {
+      url = "github:izvyk/telegram-acting-filter-bot";
+      inputs.nixpkgs.follows = "nixpkgs-stable";
+    };
+
     godbus-monitor = {
       url = "github:izvyk/godbus-monitor";
       flake = false;

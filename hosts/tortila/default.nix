@@ -34,6 +34,7 @@ in
     ./t3code.nix
     ./herdr.nix
     ./minilab.nix
+    ./casting-filter.nix
     ../../modules/nixpkgs-overlay.nix
 
     inputs.agenix.nixosModules.default
