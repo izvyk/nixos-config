@@ -19,6 +19,8 @@ in
   # Node exits with 143 (128 + SIGTERM) on a normal stop. Without this every
   # stop counts as a failure and sends an alert (monitoring.nix).
   systemd.services.homepage-dashboard.serviceConfig.SuccessExitStatus = [ 143 ];
+  # The Next.js server binds process.env.HOSTNAME, 0.0.0.0 by default.
+  systemd.services.homepage-dashboard.environment.HOSTNAME = "127.0.0.1";
 
   services.homepage-dashboard = {
     enable = true;
@@ -146,7 +148,6 @@ in
 
   services.paperless = {
     enable = true;
-    consumptionDirIsPublic = true;
     address = "127.0.0.1";
     port = 2208;
     settings = {
@@ -210,11 +211,21 @@ in
       };
     };
   };
+  # The launcher's health check listens on *:5680 and has a port setting but
+  # no address one. Loopback-only at the unit level instead: it and the
+  # runners only talk to n8n's broker on 127.0.0.1 (Code nodes get no network
+  # modules by default).
+  systemd.services.n8n-task-runner.serviceConfig = {
+    IPAddressDeny = "any";
+    IPAddressAllow = "localhost";
+  };
 
   services.stirling-pdf = {
     enable = true;
     environment = {
       SERVER_PORT = 2211;
+      # Spring Boot binds all interfaces by default.
+      SERVER_ADDRESS = "127.0.0.1";
     };
   };
 
@@ -266,7 +277,10 @@ in
     backend = "docker";
     containers = {
       transmute = {
-        image = "ghcr.io/transmute-app/transmute:latest";
+        # Pinned: with :latest docker pulls once and never again (pull =
+        # "missing"), which left June's image running. Bump by hand from
+        # https://github.com/transmute-app/transmute/releases
+        image = "ghcr.io/transmute-app/transmute:v2.2.1";
         autoStart = true;
         # The app runs as PID 1 and has no SIGTERM handler, so the kernel
         # drops the signal: every stop waited 10 s for docker's SIGKILL and

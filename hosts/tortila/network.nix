@@ -78,7 +78,8 @@ in
     enable = true;
     settings = {
       PasswordAuthentication = false;
-      PermitRootLogin = "prohibit-password"; # Root login via keys only for deploy automation
+      # Deploys run on the box (upd), and root has no authorized keys.
+      PermitRootLogin = "no";
       KbdInteractiveAuthentication = false;
       Macs = [
         "hmac-sha2-512-etm@openssh.com"
@@ -162,8 +163,16 @@ in
     # The serve *module* is identical in both channels, only the daemon matters.
     package = pkgs.unstable.tailscale;
     extraSetFlags = [ "--advertise-exit-node" ];
+    # Exit node: turns on IP forwarding. Unlike client/both it leaves
+    # reverse-path filtering strict.
+    useRoutingFeatures = "server";
     extraUpFlags = [ ];
   };
+
+  # No LLMNR (Windows-style name lookup by multicast on the LAN): it answers
+  # and asks "who is <name>?" on 5355, which nobody here needs; names
+  # resolve via MagicDNS and the router.
+  services.resolved.settings.Resolve.LLMNR = false;
   # 2. Force tailscaled to use nftables (Critical for clean nftables-only systems)
   # This avoids the "iptables-compat" translation layer issues.
   systemd.services.tailscaled.serviceConfig.Environment = [
@@ -279,8 +288,8 @@ in
     tunnels."81f0efdc-2c1f-4e98-a948-a598866e4039" = {
       credentialsFile = config.age.secrets.cloudflared-tortila-tunnel.path;
       ingress = {
-        "pdf.${cloudflare-domain}" = "http://localhost:2211";
-        "convert.${cloudflare-domain}" = "http://localhost:3313";
+        "pdf.${cloudflare-domain}" = "http://127.0.0.1:2211";
+        "convert.${cloudflare-domain}" = "http://127.0.0.1:3313";
 
         # n8n: наружу открываются исключительно production-вебхуки.
         # cloudflared трактует path как регулярное выражение (Go regexp),
