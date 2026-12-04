@@ -4,15 +4,16 @@
   pkgs,
   ...
 }:
-# Disk health with alerts to Telegram: SMART (smartd), a monthly btrfs scrub
-# and btrfs's per-device error counters. Any of them failing sends a message
-# from a bot to the owner's chat.
+# Alerts to Telegram: any failed system service or mount, plus disk health
+# (SMART via smartd, a monthly btrfs scrub, btrfs's per-device error
+# counters). Messages come from a bot in the owner's chat.
 #
 # Secret: secrets/tortila-alerts-env.age, two lines:
 #   TELEGRAM_BOT_TOKEN=…   (@BotFather)
 #   TELEGRAM_CHAT_ID=…     (numeric; the bot must have been started)
 #
 # Test the path:  doas tortila-alert "test"
+#           or:   doas systemd-run --unit=alert-test false
 #
 # The error counters persist on disk, so once one is non-zero the check
 # fails (and alerts) every day until it is reset, after dealing with the
@@ -51,15 +52,53 @@ let
     $SMARTD_FULLMESSAGE"
   '';
 
-  scrubbed = [
-    "/"
-    "/backup"
-  ];
+  # Top-level drop-ins (man systemd.unit, "Example 3"): service.d/ and
+  # mount.d/ apply to every service and mount unit, so anything that ends up
+  # failed alerts, including units added later and systemd-run ones. The
+  # empty file of the same name in alert@.service.d/ takes precedence there,
+  # so a failing alert doesn't alert about itself.
+  # Units with Restart= only count as failed once their restart limit is
+  # hit, so a crash that recovers by itself stays quiet.
+  alertOnFailure = pkgs.runCommand "alert-on-failure" { } ''
+    d=$out/lib/systemd/system
+    for type in service mount; do
+      mkdir -p $d/$type.d
+      printf '[Unit]\nOnFailure=alert@%%n.service\n' > $d/$type.d/10-alert.conf
+    done
+    mkdir -p $d/alert@.service.d
+    touch $d/alert@.service.d/10-alert.conf
+  '';
 in
 {
   age.secrets.tortila-alerts-env.file = ../../secrets/tortila-alerts-env.age;
 
   environment.systemPackages = [ alert ];
+
+  systemd.packages = [ alertOnFailure ];
+
+  # %i is the failed unit. At most one message per unit per 6 hours: a timer
+  # that fails every 15 minutes (anki-sync) would otherwise flood the chat.
+  # The stamp is only set once the message went out.
+  systemd.services."alert@" = {
+    description = "Telegram alert: %i failed";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      StateDirectory = "alert";
+    };
+    scriptArgs = "%i";
+    script = ''
+      stamp=/var/lib/alert/$1
+      if [ -n "$(find "$stamp" -mmin -360 2>/dev/null)" ]; then
+        echo "$1: already alerted within the last 6 hours, skipping"
+        exit 0
+      fi
+      ${lib.getExe alert} "$1 failed:
+      $(${config.systemd.package}/bin/journalctl -u "$1" -n 20 -o cat --no-pager)"
+      touch "$stamp"
+    '';
+  };
 
   ### SMART
 
@@ -78,60 +117,38 @@ in
 
   ### btrfs
 
-  # Reads all data and checks it against the checksums. Exits 3 (unit
-  # failed) on errors it could not correct; corrected ones show up in the
-  # error counters below. Runs at idle I/O priority. /backup is mounted for
-  # it by the automount.
+  # Reads all data and checks it against the checksums. The units
+  # (btrfs-scrub@-.service, btrfs-scrub@backup.service) exit 3, i.e. fail
+  # and alert, on errors that could not be corrected; corrected ones show up
+  # in the error counters below. Idle I/O priority. /backup is mounted for it
+  # by the automount.
   services.btrfs.autoScrub = {
     enable = true;
     interval = "monthly";
-    fileSystems = scrubbed;
+    fileSystems = [
+      "/"
+      "/backup"
+    ];
   };
 
-  systemd.services = lib.mkMerge [
-    {
-      # The scrubs run as instances of this template (btrfs-scrub@-.service,
-      # btrfs-scrub@backup.service), and each inherits OnFailure; %n is the
-      # instance.
-      "btrfs-scrub@".onFailure = [ "alert@%n.service" ];
-
-      # Started by OnFailure= of the units here; %i is the failed unit.
-      "alert@" = {
-        description = "Telegram alert: %i failed";
-        after = [ "network-online.target" ];
-        wants = [ "network-online.target" ];
-        serviceConfig.Type = "oneshot";
-        scriptArgs = "%i";
-        script = ''
-          ${lib.getExe alert} "$1 failed:
-          $(${config.systemd.package}/bin/journalctl -u "$1" -n 20 -o cat --no-pager)"
-        '';
-      };
-
-      smartd.onFailure = [ "alert@%n.service" ];
-
-      # Daily on /. --check exits non-zero if any counter is non-zero.
-      btrfs-stats-root = {
-        description = "btrfs error counters on /";
-        startAt = "daily";
-        onFailure = [ "alert@%n.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = "${pkgs.btrfs-progs}/bin/btrfs device stats --check /";
-        };
-      };
-      # /backup on every mount instead of a timer, which would spin the HDD
-      # up each day just for this.
-      btrfs-stats-backup = {
-        description = "btrfs error counters on /backup";
-        after = [ "backup.mount" ];
-        wantedBy = [ "backup.mount" ];
-        onFailure = [ "alert@%n.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = "${pkgs.btrfs-progs}/bin/btrfs device stats --check /backup";
-        };
-      };
-    }
-  ];
+  # Daily on /. --check exits non-zero if any counter is non-zero.
+  systemd.services.btrfs-stats-root = {
+    description = "btrfs error counters on /";
+    startAt = "daily";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.btrfs-progs}/bin/btrfs device stats --check /";
+    };
+  };
+  # /backup on every mount instead of a timer, which would spin the HDD up
+  # each day just for this.
+  systemd.services.btrfs-stats-backup = {
+    description = "btrfs error counters on /backup";
+    after = [ "backup.mount" ];
+    wantedBy = [ "backup.mount" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.btrfs-progs}/bin/btrfs device stats --check /backup";
+    };
+  };
 }
