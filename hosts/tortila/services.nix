@@ -16,6 +16,10 @@ in
     owner = "root";
   };
 
+  # Node exits with 143 (128 + SIGTERM) on a normal stop. Without this every
+  # stop counts as a failure and sends an alert (monitoring.nix).
+  systemd.services.homepage-dashboard.serviceConfig.SuccessExitStatus = [ 143 ];
+
   services.homepage-dashboard = {
     enable = true;
     listenPort = 2200;
@@ -264,6 +268,11 @@ in
       transmute = {
         image = "ghcr.io/transmute-app/transmute:latest";
         autoStart = true;
+        # The app runs as PID 1 and has no SIGTERM handler, so the kernel
+        # drops the signal: every stop waited 10 s for docker's SIGKILL and
+        # ended as a failure (137), i.e. an alert on each deploy. docker's
+        # init forwards the signal.
+        extraOptions = [ "--init" ];
         ports = [ "127.0.0.1:3313:3313" ];
         volumes = [
           "/var/lib/transmute:/app/data"
