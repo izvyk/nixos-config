@@ -177,10 +177,10 @@ in
     openRegistration = false;
   };
 
+  # Root-owned: n8n runs with DynamicUser (there is no n8n user) and gets the
+  # token as a systemd credential, which PID 1 reads as root.
   age.secrets."n8n-runners-auth-token" = {
     file = ../../secrets/n8n-runners-auth-token.age;
-    owner = "n8n";
-    group = "n8n";
     mode = "0400";
   };
 
