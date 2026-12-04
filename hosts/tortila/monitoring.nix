@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  utils,
   ...
 }:
 # Disk health with alerts to Telegram: SMART (smartd), a monthly btrfs scrub
@@ -90,10 +89,12 @@ in
   };
 
   systemd.services = lib.mkMerge [
-    (lib.genAttrs (map (fs: "btrfs-scrub-${utils.escapeSystemdPath fs}") scrubbed) (_: {
-      onFailure = [ "alert@%n.service" ];
-    }))
     {
+      # The scrubs run as instances of this template (btrfs-scrub@-.service,
+      # btrfs-scrub@backup.service), and each inherits OnFailure; %n is the
+      # instance.
+      "btrfs-scrub@".onFailure = [ "alert@%n.service" ];
+
       # Started by OnFailure= of the units here; %i is the failed unit.
       "alert@" = {
         description = "Telegram alert: %i failed";
