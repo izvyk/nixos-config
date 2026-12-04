@@ -37,23 +37,7 @@ in
     inputs.agenix.nixosModules.default
   ];
 
-  nixpkgs = {
-    overlays = [
-      # FIX: Skip flaky network/timing tests for Valkey
-      (final: prev: {
-        valkey = prev.valkey.overrideAttrs (old: {
-          doCheck = false;
-        });
-      })
-    ];
-  };
-
-  nixpkgs.config = {
-    allowUnfree = true;
-    permittedInsecurePackages = [
-      "immich-2.7.5"
-    ];
-  };
+  nixpkgs.config.allowUnfree = true;
 
   nix = {
     gc = {
@@ -74,20 +58,10 @@ in
       cores = 2;
       max-jobs = 4;
 
-      # Prevent local compilation globally
-      # max-jobs = 0;
-
       experimental-features = [
         "nix-command"
         "flakes"
       ];
-      #
-      #   substituters = [ "https://devenv.cachix.org" ];
-      #   trusted-public-keys = [ "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=" ];
-      #   trusted-users = [
-      #     "root"
-      #     "izvyk"
-      #   ];
     };
   };
 
@@ -97,12 +71,6 @@ in
 
   time.timeZone = "Europe/Berlin";
   i18n.defaultLocale = "en_US.UTF-8";
-
-  # console = {
-  #   font = "Lat2-Terminus16";
-  #   keyMap = "us";
-  #   useXkbConfig = true; # use xkb.options in tty.
-  # };
 
   ### BOOT
 
@@ -172,7 +140,7 @@ in
     owner = "root";
   };
 
-  # Define a user account. Don't forget to set a password with ‘passwd’.
+  # Passwords come from agenix (mutableUsers = false), not passwd.
   users.users = {
     dev = {
       isNormalUser = true;
@@ -197,9 +165,6 @@ in
       shell = "${pkgs.util-linux}/bin/nologin";
       packages = [ ];
     };
-    # backupReader = {
-    #   isNormalUser = true;
-    # };
   };
 
   programs.fish.enable = true;
@@ -223,7 +188,6 @@ in
     extraRules = [
       {
         groups = [ "wheel" ];
-        # keepEnv = true;
         persist = true;
         # Explicitly whitelist ONLY what is safe and necessary
         setEnv = [
@@ -234,16 +198,6 @@ in
       }
     ];
   };
-
-  # Some programs need SUID wrappers, can be configured further or are
-  # started in user sessions.
-  # programs.mtr.enable = true;
-  # programs.gnupg.agent = {
-  #   enable = true;
-  #   enableSSHSupport = true;
-  # };
-
-  # List services that you want to enable:
 
   # This option defines the first version of NixOS you have installed on this particular machine,
   # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.

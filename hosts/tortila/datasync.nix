@@ -27,7 +27,6 @@ in
       "compress=zstd:3"
       "noatime"
       "nossd"
-      # "commit=120"
       "nofail"
       "noauto"
       "x-systemd.automount"
@@ -36,30 +35,6 @@ in
       "x-systemd.requires=systemd-cryptsetup@cryptbackup.service"
     ];
   };
-
-  # systemd.services.backup-hdd-luks-close = {
-  #   description = "closing luks on fs unmount";
-  #   after = [ "backup.mount" ];
-  #   partOf = [ "backup.mount" ];
-  #   wantedBy = [ "backup.mount" ];
-  #   serviceConfig = {
-  #     Type = "oneshot";
-  #     RemainAfterExit = true;
-  #     ExecStop = "/run/current-system/sw/bin/systemctl stop systemd-cryptsetup@cryptbackup.service";
-  #   };
-  # };
-
-  # systemd.targets."backup-luks-closer" = {
-  #   description = "Propagates stop from mount to LUKS without deadlocks";
-  #   # Жестко привязываемся к жизни точки монтирования
-  #   wantedBy = [ "backup.mount" ];
-  #   bindsTo = [ "backup.mount" ];
-  #   after = [ "backup.mount" ];
-  #
-  #   # ВОТ ОНА, МАГИЯ: Когда этот таргет останавливается (потому что останавливается mount),
-  #   # он принудительно закидывает cryptsetup в очередь на остановку.
-  #   unitConfig.PropagatesStopTo = "systemd-cryptsetup@cryptbackup.service";
-  # };
 
   systemd.services.backup-hdd-power = {
     description = "APM while backup is mounted, standby when it's not";
@@ -87,37 +62,4 @@ in
       }
     ];
   };
-
-  # services.udev.extraRules = ''
-  #   ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", ATTR{queue/rotational}=="1", RUN+="${pkgs.hdparm}/bin/hdparm -B 127 -S 180 /dev/%k"
-  # '';
-  #
-  # services.smartd = {
-  #   enable = true;
-  #   defaults = "-a -n standby,q";
-  # };
-  #
-  # services.btrfs.autoScrub.fileSystems = [ "/" ]; # not /backup
-
-  # services.syncthing = {
-  #   enable = true;
-  #   user = "izvyk";
-  #   group = "users";
-  #   dataDir = "/home/izvyk"; # Default folder for new synced folders
-  #   configDir = "/home/izvyk/.config/syncthing"; # Folder for Syncthing's settings and keys
-  #   cert = config.age.secrets."syncthing-cert".path;
-  #   key = config.age.secrets."syncthing-key".path;
-  # };
-  #
-  # age.secrets."syncthing-cert" = {
-  #   file = ../../secrets/syncthing-cert.age;
-  #   owner = "izvyk";
-  #   group = "users";
-  # };
-  #
-  # age.secrets."syncthing-key" = {
-  #   file = ../../secrets/syncthing-key.age;
-  #   owner = "izvyk";
-  #   group = "users";
-  # };
 }

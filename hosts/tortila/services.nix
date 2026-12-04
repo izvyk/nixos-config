@@ -1,17 +1,13 @@
 {
   config,
-  lib,
-  pkgs,
   tailnet,
   cloudflare-domain,
   ...
 }:
 let
-  whisperModel = pkgs.fetchurl {
-    url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin";
-    sha256 = "0ywqxbziyp2bv72riyjpw4brk9v46d4cfbjfwqvvjrrq0srakqqv";
-  };
   svc = name: "https://${name}.${tailnet}";
+  # Status dot on each tile: homepage polls the backend directly.
+  local = port: "http://127.0.0.1:${toString port}";
 in
 {
   age.secrets.homepage_env = {
@@ -30,76 +26,39 @@ in
 
     services = [
       {
-        "Infrastructure & Core" = [
-          {
-            "Caddy" = {
-              icon = "sh-caddy";
-              # You can leave href empty or point it to a specific local site
-              description = "Reverse Proxy";
-              widget = {
-                type = "caddy";
-                url = "http://127.0.0.1:2019";
-                # Optional: limit which fields are shown
-                # fields = ["upstreams" "requests" "requests_failed"];
-              };
-            };
-          }
-          # {
-          #   "Caddy" = {
-          #     description = "Reverse Proxy & Web Server";
-          #     href = "https://caddy.yourdomain.com";
-          #     icon = "sh-caddy";
-          #   };
-          # }
-          # {
-          #   "Syncthing" = {
-          #     description = "Continuous File Synchronization";
-          #     href = "https://syncthing.yourdomain.com";
-          #     icon = "sh-syncthing";
-          #   };
-          # }
-          {
-            "Vaultwarden" = {
-              description = "Password Management";
-              href = svc "vaultwarden";
-              icon = "sh-bitwarden"; # Or sh-vaultwarden
-            };
-          }
-        ];
-      }
-      {
         "Media & Documents" = [
           {
             "Immich" = {
-              description = "Self-hosted Photo & Video Backup";
+              description = "Photo & video backup";
               href = svc "immich";
               icon = "sh-immich";
-              # widget = {
-              #   type = "immich";
-              #   # Use the internal port/URL so Homepage can reach it directly
-              #   url = "http://localhost:2283";
-              #   key = "{{HOMEPAGE_VAR_IMMICH_KEY}}";
-              #   version = 2; # Required for Immich v1.118.2 and newer
-              # };
+              siteMonitor = local config.services.immich.port;
             };
           }
           {
             "Paperless-ngx" = {
-              description = "Document Management & OCR";
+              description = "Documents & OCR";
               href = svc "paperless";
               icon = "sh-paperless-ngx";
-              # widget = {
-              #   type = "paperlessngx";
-              #   url = "http://localhost:${toString config.services.paperless.port}";
-              #   key = "{{HOMEPAGE_VAR_PAPERLESS_KEY}}";
-              # };
+              siteMonitor = local config.services.paperless.port;
             };
           }
           {
             "Stirling-PDF" = {
-              description = "PDF Manipulation Tool";
+              description = "PDF tools";
               href = svc "stirling";
               icon = "sh-stirling-pdf";
+              siteMonitor = local 2211;
+            };
+          }
+          {
+            # Public name, not svc:transmute: OIDC (Cloudflare Access)
+            # redirects back to APP_URL only.
+            "Transmute" = {
+              description = "File converter";
+              href = "https://convert.${cloudflare-domain}";
+              icon = "mdi-file-arrow-left-right";
+              siteMonitor = local 3313;
             };
           }
         ];
@@ -107,31 +66,11 @@ in
       {
         "AI & Automation" = [
           {
-            "Ollama" = {
-              description = "Local LLM Runner";
-              href = svc "ollama";
-              icon = "sh-ollama";
-            };
-          }
-          {
-            "Whisper" = {
-              description = "Local Speech-To-Text Model";
-              href = svc "whisper";
-              icon = "sh-openai";
-            };
-          }
-          {
-            "Open-WebUI" = {
-              description = "AI Chat Interface";
+            "Open WebUI" = {
+              description = "AI chat";
               href = svc "open-webui";
               icon = "sh-open-webui";
-            };
-          }
-          {
-            "n8n" = {
-              description = "Workflow Automation";
-              href = svc "n8n";
-              icon = "sh-n8n";
+              siteMonitor = local config.services.open-webui.port;
             };
           }
           {
@@ -139,6 +78,35 @@ in
               description = "Hermes Agent dashboard";
               href = svc "hermes";
               icon = "sh-hermes-agent";
+              siteMonitor = local 9119;
+            };
+          }
+          {
+            "T3 Code" = {
+              description = "Coding agents (sandboxed container)";
+              href = svc "t3code";
+              icon = "mdi-code-braces";
+              siteMonitor = "http://${config.containers.t3code.localAddress}:3773";
+            };
+          }
+          {
+            "n8n" = {
+              description = "Workflow automation";
+              href = svc "n8n";
+              icon = "sh-n8n";
+              siteMonitor = local 5678;
+            };
+          }
+        ];
+      }
+      {
+        "Network" = [
+          {
+            "artemon" = {
+              description = "OpenWrt router";
+              href = svc "artemon";
+              icon = "sh-openwrt";
+              siteMonitor = "http://artemon.lan";
             };
           }
         ];
@@ -161,17 +129,6 @@ in
           disk = "/";
         };
       }
-      #      {
-      #        strelaysrv = {
-      #   url = "http://localhost:2019";
-      # };
-      #      }
-      #      {
-      #        tailscale = {
-      #   deviceid = "http://localhost:2019";
-      #   key = "";
-      # };
-      #      }
     ];
   };
 
@@ -179,18 +136,13 @@ in
     enable = true;
     port = 2209;
     host = "127.0.0.1";
-    # host = "0.0.0.0";
-    # openFirewall = true;
-
     environment.IMMICH_LOG_LEVEL = "warn";
-    #mediaLocation = "/var/lib/immich";
   };
   services.redis.servers.immich.logLevel = "warning";
 
   services.paperless = {
     enable = true;
     consumptionDirIsPublic = true;
-    # address = "<machine ip>";
     address = "127.0.0.1";
     port = 2208;
     settings = {
@@ -203,7 +155,6 @@ in
         optimize = 1;
         pdfa_image_compression = "lossless";
       };
-      # PAPERLESS_URL = "https://paperless.example.com";
       PAPERLESS_URL = svc "paperless";
       PAPERLESS_CORS_ALLOWED_HOSTS = svc "paperless";
     };
@@ -256,57 +207,10 @@ in
     };
   };
 
-  # services.vaultwarden = {
-  #   enable = false;
-  #   config = {
-  #     DOMAIN = "https://${config.networking.hostName}.${tailnet}";
-  #     SIGNUPS_ALLOWED = false;
-  #
-  #     # Vaultwarden recommends running behind a reverse proxy, the configureNginx option can be used for that.
-  #     ROCKET_ADDRESS = "127.0.0.1";
-  #     ROCKET_PORT = 2210;
-  #
-  #     ROCKET_LOG = "critical";
-  #   };
-  # };
-
   services.stirling-pdf = {
     enable = true;
     environment = {
       SERVER_PORT = 2211;
-    };
-  };
-
-  # services.ntfy-sh.enable = true;
-
-  # ----------------------------------------------------
-  # LOCAL AI STACK (OLLAMA + OPEN WEBUI)
-  # ----------------------------------------------------
-
-  services.ollama = {
-    enable = true;
-    # We omit 'package' or 'acceleration' here. Ollama will default to
-    # the standard CPU package, which is exactly what we want for the M720q.
-
-    host = "127.0.0.1";
-    port = 2212;
-
-    loadModels = [
-      "gemma3:4b"
-      "dolphin3:8b"
-      "qwen2.5-coder:7b"
-      "qwen2.5-coder:1.5b"
-      "dolphin-mistral"
-      "wizardlm-uncensored"
-      "huihui_ai/dolphin3-abliterated"
-    ];
-
-    environmentVariables = {
-      OLLAMA_KEEP_ALIVE = "5m"; # unload model after 5min idle to save RAM
-      OLLAMA_NUM_THREADS = "6";
-      # Allow browser requests served via Tailscale Services.
-      # Note: OLLAMA_HOST stays 127.0.0.1 — only the UI/API go through tailscaled.
-      OLLAMA_ORIGINS = "http://localhost,https://localhost,http://localhost:*,https://localhost:*,http://127.0.0.1,https://127.0.0.1,http://127.0.0.1:*,https://127.0.0.1:*,${svc "ollama"}";
     };
   };
 
@@ -332,31 +236,6 @@ in
       ANONYMIZED_TELEMETRY = "False";
       DO_NOT_TRACK = "True";
       SCARF_NO_ANALYTICS = "True";
-      OLLAMA_API_BASE_URL = "http://${toString config.services.ollama.host}:${toString config.services.ollama.port}";
-    };
-  };
-
-  systemd.services.whisper-api = {
-    description = "Whisper.cpp OpenAI-Compatible REST API";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "network.target" ];
-
-    serviceConfig = {
-      # Use a dynamic user for security
-      DynamicUser = true;
-
-      # The whisper-server binary provides the API
-      # -m : Path to your model
-      # --host 0.0.0.0 : Bind to all network interfaces so you can access it remotely
-      # --port 8080 : The port to listen on
-      ExecStart = ''
-        ${pkgs.whisper-cpp}/bin/whisper-server \
-          -m ${whisperModel} \
-          --host 127.0.0.1 \
-          --port 2214 \
-          -t 4 
-      '';
-      Restart = "always";
     };
   };
 
@@ -433,19 +312,4 @@ in
   age.secrets.hermes-env = {
     file = ../../secrets/hermes-env.age;
   };
-  # virtualisation.oci-containers = {
-  #     backend = "docker";
-  #     containers.transmute = {
-  #       image = "ghcr.io/transmute-app/transmute:latest";
-  #       autoStart = true;
-  #       ports = [ "3313:3313" ];
-  #       volumes = [
-  #         "/var/lib/transmute:/app/data"
-  #       ];
-  #       environment = {
-  #         # Optional: set auth, workers, etc.
-  #         # AUTH_ENABLED = "true";
-  #       ];
-  #     };
-  #   };
 }

@@ -15,9 +15,7 @@ let
     "paperless"
     "n8n"
     "stirling"
-    "ollama"
     "open-webui"
-    "whisper"
     "transmute"
     "hermes"
     "hermes-api"
@@ -74,12 +72,6 @@ in
     };
   };
 
-  # networking.networkmanager.enable = true;
-
-  # Configure network proxy if necessary
-  # networking.proxy.default = "http://user:password@proxy:port/";
-  # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
-
   ### SSH
 
   services.openssh = {
@@ -129,13 +121,8 @@ in
 
   programs.ssh.knownHosts."github.com".publicKey =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
-  # programs.mosh.enable = true;
 
   age.identityPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
 
   networking.nftables.enable = true;
   networking.firewall = {
@@ -155,8 +142,6 @@ in
     # only for useRoutingFeatures client/both, i.e. devices USING an exit
     # node.
     checkReversePath = true;
-    # Temporary, while verifying strict: `journalctl -k -g rpfilter`.
-    logReversePathDrops = true;
     interfaces."tailscale0" = {
       # Only SSH: every app is served via Tailscale Services (svc:*).
       # tailscaled receives the WireGuard traffic itself, terminates TLS
@@ -221,9 +206,7 @@ in
         (https "svc:paperless" "http://127.0.0.1:${toString config.services.paperless.port}")
         (https "svc:n8n" "http://127.0.0.1:5678")
         (https "svc:stirling" "http://127.0.0.1:2211")
-        (https "svc:ollama" "http://127.0.0.1:${toString config.services.ollama.port}")
         (https "svc:open-webui" "http://127.0.0.1:${toString config.services.open-webui.port}")
-        (https "svc:whisper" "http://127.0.0.1:2214")
         (https "svc:atuin" "http://127.0.0.1:${toString config.services.atuin.port}")
         (https "svc:transmute" "http://127.0.0.1:3313")
         (https "svc:hermes" "http://127.0.0.1:9119")

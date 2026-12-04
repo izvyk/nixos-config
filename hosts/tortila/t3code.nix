@@ -12,7 +12,7 @@
 #     /run/agenix, docker or postgres sockets.
 #   - own user namespace (privateUsers): container root is not host root.
 #   - own network namespace: the loopback-only services on this host
-#     (AnkiConnect, n8n, ollama, docker-published ports, …) don't exist in
+#     (AnkiConnect, n8n, docker-published ports, …) don't exist in
 #     there. Egress is NATed and may reach the public internet only — no LAN,
 #     tailnet, docker bridges or the host itself (sandbox-net.nix).
 #   - capped memory, swap, CPU and tasks; first in line for the OOM killer.
