@@ -32,6 +32,7 @@ in
     ./herdr.nix
     ./minilab.nix
     ./casting-filter.nix
+    ./monitoring.nix
     ../../modules/nixpkgs-overlay.nix
 
     inputs.agenix.nixosModules.default
