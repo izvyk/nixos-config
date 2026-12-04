@@ -4,9 +4,11 @@
   pkgs,
   ...
 }:
-# Alerts to Telegram: any failed system service or mount, plus disk health
+# Alerts to Telegram: any failed system service or mount, stale backups
+# from buratino or a filling disk (storage-check), plus disk health
 # (SMART via smartd, a monthly btrfs scrub, btrfs's per-device error
-# counters). Messages come from a bot in the owner's chat.
+# counters), and available firmware updates. Messages come from a bot in the
+# owner's chat.
 #
 # Secret: secrets/tortila-alerts-env.age, two lines:
 #   TELEGRAM_BOT_TOKEN=…   (@BotFather)
@@ -43,6 +45,72 @@ let
         curl -sS -o /dev/null --fail -m 20 \
           --retry 6 --retry-all-errors --retry-delay 20 \
           -K - --data-urlencode "chat_id=$chat" --data-urlencode "text=$text"
+    '';
+  };
+
+  # buratino's offsite btrbk run (21:00) still arrives, and no disk is
+  # filling up. Checked here, not on buratino: a laptop that's off or offline
+  # can't report its own failure.
+  storageCheck = pkgs.writeShellApplication {
+    name = "storage-check";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      fail=0
+      # Snapshot names end in the btrbk timestamp: @home.20261203T0000.
+      fresh() {
+        local newest="" s stamp age
+        for s in "$1/$2".*; do [ -e "$s" ] && newest=$s; done
+        if [ -z "$newest" ]; then
+          echo "$1: no $2 snapshot at all"
+          fail=1
+          return
+        fi
+        stamp=''${newest##*.}
+        age=$(( ($(date +%s) - $(date -d "''${stamp:0:8}" +%s)) / 86400 ))
+        if [ "$age" -gt 3 ]; then
+          echo "$1: newest snapshot $(basename "$newest") is $age days old"
+          fail=1
+        else
+          echo "$1: newest $(basename "$newest"), $age days old"
+        fi
+      }
+      full() {
+        local pct
+        pct=$(df --output=pcent "$1" | tail -1 | tr -dc 0-9)
+        if [ "$pct" -ge 90 ]; then
+          echo "$1 is $pct% full"
+          fail=1
+        else
+          echo "$1: $pct% used"
+        fi
+      }
+      fresh /backup/laptop @home
+      fresh /backup/masterdata @masterdata
+      full /
+      full /backup
+      exit "$fail"
+    '';
+  };
+
+  # Tells about firmware updates, never applies them. fwupdmgr get-updates
+  # exits 0 with updates, 2 with nothing to do, 3 without updatable devices.
+  firmwareCheck = pkgs.writeShellApplication {
+    name = "firmware-check";
+    runtimeInputs = [ config.services.fwupd.package ];
+    text = ''
+      rc=0
+      out=$(fwupdmgr get-updates --no-unreported-check --no-metadata-check \
+        --no-reboot-check --no-security-fix </dev/null 2>&1) || rc=$?
+      echo "$out"
+      case $rc in
+        0)
+          ${lib.getExe alert} "Firmware updates available. Apply them at the machine: BIOS and Secure Boot revocation (dbx) updates change TPM PCR 7, so the disk then waits for the passphrase until the TPM is re-enrolled (see the boot comment in default.nix).
+
+      $out"
+          ;;
+        2 | 3) ;;
+        *) exit "$rc" ;;
+      esac
     '';
   };
 
@@ -140,6 +208,40 @@ in
       ExecStart = "${pkgs.btrfs-progs}/bin/btrfs device stats --check /";
     };
   };
+  ### Firmware
+
+  # Daemon plus its own fwupd-refresh timer (downloads LVFS metadata). Nothing
+  # gets flashed unless someone runs `doas fwupdmgr update` at the machine.
+  services.fwupd.enable = true;
+
+  systemd.services.firmware-check = {
+    description = "Report available firmware updates";
+    after = [
+      "network-online.target"
+      "fwupd-refresh.service"
+    ];
+    wants = [ "network-online.target" ];
+    startAt = "Mon *-*-* 10:00:00";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = lib.getExe firmwareCheck;
+    };
+  };
+  systemd.timers.firmware-check.timerConfig.Persistent = true;
+
+  ### Storage
+
+  # Reading /backup mounts it, i.e. spins the HDD up. At 22:00 it usually
+  # still runs from the 21:00 push, so mostly no extra spin-up.
+  systemd.services.storage-check = {
+    description = "Backups from buratino are fresh, disks not full";
+    startAt = "*-*-* 22:00:00";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = lib.getExe storageCheck;
+    };
+  };
+
   # /backup on every mount instead of a timer, which would spin the HDD up
   # each day just for this.
   systemd.services.btrfs-stats-backup = {
