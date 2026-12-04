@@ -144,9 +144,13 @@ in
 
   systemd.packages = [ alertOnFailure ];
 
-  # %i is the failed unit. At most one message per unit per 6 hours: a timer
-  # that fails every 15 minutes (anki-sync) would otherwise flood the chat.
-  # The stamp is only set once the message went out.
+  # %i is the failed unit. A repeat failure stays quiet if it comes within 6
+  # hours of the last message AND the unit hasn't run successfully since:
+  # a timer failing every 15 minutes (anki-sync) would otherwise flood the
+  # chat. A success in between starts a new episode, so "fixed, then broken
+  # again" alerts. Success = PID 1's "Started"/"Finished" entry for the unit
+  # (MESSAGE_ID 39f53479…, JOB_RESULT=done). The stamp is only set once the
+  # message went out.
   systemd.services."alert@" = {
     description = "Telegram alert: %i failed";
     after = [ "network-online.target" ];
@@ -157,13 +161,16 @@ in
     };
     scriptArgs = "%i";
     script = ''
+      journalctl=${config.systemd.package}/bin/journalctl
       stamp=/var/lib/alert/$1
-      if [ -n "$(find "$stamp" -mmin -360 2>/dev/null)" ]; then
-        echo "$1: already alerted within the last 6 hours, skipping"
+      if [ -n "$(find "$stamp" -mmin -360 2>/dev/null)" ] &&
+        [ -z "$($journalctl -q -n 1 -o cat --no-pager --since "@$(stat -c %Y "$stamp")" \
+          _PID=1 UNIT="$1" MESSAGE_ID=39f53479d3a045ac8e11786248231fbf JOB_RESULT=done)" ]; then
+        echo "$1: alerted within the last 6 hours, no successful run since, skipping"
         exit 0
       fi
       ${lib.getExe alert} "$1 failed:
-      $(${config.systemd.package}/bin/journalctl -u "$1" -n 20 -o cat --no-pager)"
+      $($journalctl -u "$1" -n 20 -o cat --no-pager)"
       touch "$stamp"
     '';
   };
