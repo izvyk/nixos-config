@@ -33,6 +33,7 @@ in
     ./minilab.nix
     ./casting-filter.nix
     ./monitoring.nix
+    ./auto-deploy.nix
     ../../modules/nixpkgs-overlay.nix
 
     inputs.agenix.nixosModules.default
@@ -75,11 +76,25 @@ in
 
   ### BOOT
 
+  # Hardware watchdog: when PID 1 stops pinging it for 120 s (hung kernel or
+  # systemd), the board resets. Armed in the initrd too, so a boot that hangs
+  # there resets as well, and boot counting falls back after three. iTCO_wdt
+  # is /dev/watchdog0 here (the board also has intel_oc_wdt); on this PCH
+  # i2c_i801 creates the iTCO device. Waiting at the LUKS prompt doesn't
+  # trigger it: systemd keeps pinging meanwhile.
+  # Check: journalctl -b -g watchdog  (an initrd line before the switch root)
   systemd.settings.Manager.RuntimeWatchdogSec = "120s";
+  boot.initrd.systemd.settings.Manager.RuntimeWatchdogSec = "120s";
+  boot.initrd.kernelModules = [
+    "i2c_i801"
+    "iTCO_wdt"
+  ];
 
   boot = {
     resumeDevice = "/dev/mapper/cryptroot";
-    kernelPackages = pkgs.linuxPackages_latest;
+    # LTS: a new major version once a year, not every two months, and with
+    # fewer regressions; auto-deploy.nix reboots into new kernels unattended.
+    kernelPackages = pkgs.linuxPackages;
     consoleLogLevel = 0;
     loader = {
       timeout = 0;
@@ -92,6 +107,15 @@ in
       systemd-boot.editor = false;
       efi.canTouchEfiVariables = true;
     };
+    # Automatic boot assessment (systemd.io/AUTOMATIC_BOOT_ASSESSMENT): a new
+    # generation gets three tries. systemd-boot counts one down per boot, and
+    # systemd-bless-boot marks it good once boot-complete.target is reached.
+    # At zero it counts as bad and systemd-boot boots the previous one. Needs
+    # something that reboots a failed boot: panic=10 below and the hardware
+    # watchdog (RuntimeWatchdogSec above, initrd included). auto-deploy.nix
+    # alerts on a
+    # fallback.
+    lanzaboote.bootCounting.initialTries = 3;
     # cryptroot unlocks from the TPM, sealed to PCR 7 (Secure Boot state and
     # our enrolled keys), so the server comes back up unattended after power
     # loss or a kernel update. Only kernels signed with our keys get the key;
@@ -123,6 +147,8 @@ in
     };
     kernelParams = [
       "resume_offset=533760"
+      # Reboot 10 s after a kernel panic instead of hanging (boot counting).
+      "panic=10"
       "zswap.enabled=1"
       "zswap.compressor=zstd"
       "zswap.max_pool_percent=30"

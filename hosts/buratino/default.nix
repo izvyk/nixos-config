@@ -644,6 +644,32 @@ in
 
   services.fwupd.enable = true;
 
+  # Weekly nudge to run updf: a notification with a button that opens it in
+  # Ghostty. updf itself stays manual, since signing and pushing need a touch
+  # on the key. tortila takes nixpkgs-stable by itself
+  # (hosts/tortila/auto-deploy.nix); this moves everything else.
+  # Saturday 06:00, when the laptop is usually off: Persistent fires it
+  # right after the next login instead.
+  systemd.user.services.updf-reminder = {
+    description = "Weekly reminder to run updf";
+    serviceConfig.Type = "oneshot";
+    script = ''
+      action=$(${pkgs.libnotify}/bin/notify-send --app-name=updf \
+        --icon=software-update-available --action=run="Run updf" \
+        "updf" "Weekly flake.lock update.") || exit 0
+      if [ "$action" = run ]; then
+        exec ${lib.getExe pkgs.unstable.ghostty} -e updf
+      fi
+    '';
+  };
+  systemd.user.timers.updf-reminder = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "Sat 06:00";
+      Persistent = true;
+    };
+  };
+
   services.udev.packages = [
     pkgs.via
     # pkgs.brillo
