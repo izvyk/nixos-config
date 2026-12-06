@@ -184,10 +184,13 @@ in
     # -a: health, attributes, error and self-test logs.
     # -n standby,q: skip a check while the backup HDD is spun down (it only
     #   spins while /backup is mounted), so smartd never wakes it.
-    # -s: short self-test Sundays 03:00, long one on the 1st at 04:00. On the
-    #   HDD these only run if it happens to be spinning then.
+    # -s: short self-test Sundays 03:00 (a couple of minutes), long one on
+    #   the 15th at 00:00: not on the 1st, when the monthly scrub runs, and
+    #   with 4.5 hours before auto-deploy's 04:30 reboot (auto-deploy.nix),
+    #   which would abort it. On the HDD these only run if it happens to be
+    #   spinning then.
     # -M diminishing: repeat an alert after 1, 2, 4, … days while it lasts.
-    defaults.autodetected = "-a -n standby,q -s (S/../../7/03|L/../01/./04) -m <nomailer> -M exec ${smartdAlert} -M diminishing";
+    defaults.autodetected = "-a -n standby,q -s (S/../../7/03|L/../15/./00) -m <nomailer> -M exec ${smartdAlert} -M diminishing";
   };
 
   ### btrfs

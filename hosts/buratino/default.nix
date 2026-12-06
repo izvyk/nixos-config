@@ -662,8 +662,10 @@ in
       fi
     '';
   };
+  # Started with the GNOME session, not the user manager: a catch-up run at
+  # login would otherwise come before the notification server and get lost.
   systemd.user.timers.updf-reminder = {
-    wantedBy = [ "timers.target" ];
+    wantedBy = [ "graphical-session.target" ];
     timerConfig = {
       OnCalendar = "Sat 06:00";
       Persistent = true;

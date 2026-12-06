@@ -89,6 +89,11 @@ in
     "i2c_i801"
     "iTCO_wdt"
   ];
+  # A failing mount in the main system (/ is the initrd's, see
+  # boot.panic_on_fail) would otherwise stop the boot in emergency mode,
+  # without SSH or Tailscale. Now the boot goes on and the failed mount
+  # alerts (monitoring.nix).
+  systemd.enableEmergencyMode = false;
 
   boot = {
     resumeDevice = "/dev/mapper/cryptroot";
@@ -111,10 +116,12 @@ in
     # generation gets three tries. systemd-boot counts one down per boot, and
     # systemd-bless-boot marks it good once boot-complete.target is reached.
     # At zero it counts as bad and systemd-boot boots the previous one. Needs
-    # something that reboots a failed boot: panic=10 below and the hardware
-    # watchdog (RuntimeWatchdogSec above, initrd included). auto-deploy.nix
-    # alerts on a
-    # fallback.
+    # something that reboots a failed boot: panic=10 and boot.panic_on_fail
+    # below, and the hardware watchdog (RuntimeWatchdogSec above, initrd
+    # included). auto-deploy.nix alerts on a fallback.
+    # boot-complete.target only waits for sysinit.target, so this covers the
+    # kernel, the initrd and early boot; a generation with broken networking
+    # still counts as good.
     lanzaboote.bootCounting.initialTries = 3;
     # cryptroot unlocks from the TPM, sealed to PCR 7 (Secure Boot state and
     # our enrolled keys), so the server comes back up unattended after power
@@ -149,6 +156,12 @@ in
       "resume_offset=533760"
       # Reboot 10 s after a kernel panic instead of hanging (boot counting).
       "panic=10"
+      # A failed initrd (root device not found, a failing mount) ends in
+      # emergency.target, which waits at the console forever (no emergency
+      # shell there) while PID 1 keeps the watchdog happy. This makes it
+      # panic instead, so boot counting gets its reboot. A TPM refusal is
+      # different: the passphrase prompt waits, as it should.
+      "boot.panic_on_fail"
       "zswap.enabled=1"
       "zswap.compressor=zstd"
       "zswap.max_pool_percent=30"

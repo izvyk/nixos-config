@@ -26,6 +26,8 @@
 #
 # Success is quiet; a failure alerts through alert@ (monitoring.nix). A
 # master commit that fails is not retried every 5 minutes, only at night.
+# Master older than the deployed commit is refused (a force-push to an old
+# signed commit); undo changes with a revert commit.
 #
 # Deploy right away: `upd` (starts auto-deploy@now and shows its log; never
 # reboots). Logs: journalctl -u 'auto-deploy@*'
@@ -53,10 +55,15 @@ let
       mode=$1 # push | nightly | now
       state=/var/lib/auto-deploy
       exec 9>"$state/lock"
-      flock 9
+      if ! flock -n 9; then
+        echo "Another deploy is running; waiting for it."
+        flock 9
+      fi
 
       # The kernel, initrd and modules of the running generation differ from
-      # the booted ones: only a reboot applies them.
+      # the booted ones: only a reboot applies them. In 2 minutes, not now:
+      # an alert for a failed run (alert@, started once this unit fails)
+      # would be dropped by a shutdown that is already under way.
       reboot_if_needed() {
         local booted current
         booted=$(readlink -f /run/booted-system/{initrd,kernel,kernel-modules})
@@ -66,34 +73,55 @@ let
           echo "New kernel waits for a reboot, but a scrub is running; next night."
           return 0
         fi
-        echo "Rebooting into the new kernel."
-        systemctl reboot
+        echo "Rebooting into the new kernel in 2 minutes."
+        systemctl reboot --when=+2min
       }
 
       deploy() {
-        local master src origin owner repo ref chan new
-        # GitHub unreachable: quiet, the next run tries again.
+        local master src meta origin owner repo ref chan modified new
         if ! master=$(git ls-remote --exit-code ${config.upd.repo} refs/heads/master | cut -f1); then
-          echo "GitHub unreachable."
-          return 0
+          echo "GitHub unreachable, or no master there."
+          # Quiet every 5 minutes; the nightly run fails (alerts) once a day.
+          [ "$mode" = push ] && return 0
+          return 1
         fi
         if [ "$mode" = push ] && [ "$master" = "$(cat "$state/tried" 2>/dev/null)" ]; then
           return 0
         fi
-        echo "$master" >"$state/tried"
 
         src="${config.upd.flake}&rev=$master"
         # Fetches master and checks the signature on it.
-        origin=$(nix flake metadata --json "$src" |
-          jq -er '.locks.nodes."nixpkgs-stable".original
-            | select(.type == "github") | "\(.owner) \(.repo) \(.ref)"')
+        meta=$(nix flake metadata --json "$src")
+        # From here on a failure isn't retried every 5 minutes: a commit
+        # that doesn't build waits for a new one or the night.
+        echo "$master" >"$state/tried"
+
+        # No going back to an older commit: the signature says who wrote it,
+        # not that it's the latest. Someone with write access to the GitHub
+        # repo could force-push master to an old signed commit (say, from
+        # before a security fix). lastModified is the committer date, which
+        # the signature covers. To undo a change, commit a revert. To allow
+        # an older one on purpose: doas rm /var/lib/auto-deploy/modified
+        modified=$(jq -er .lastModified <<<"$meta")
+        if [ "$modified" -lt "$(cat "$state/modified" 2>/dev/null || echo 0)" ]; then
+          echo "master $master (committed $(date -d "@$modified")) is older than the deployed commit: refused."
+          return 1
+        fi
+
+        origin=$(jq -er '.locks.nodes."nixpkgs-stable".original
+          | select(.type == "github") | "\(.owner) \(.repo) \(.ref)"' <<<"$meta")
         read -r owner repo ref <<<"$origin"
         chan=$(git ls-remote --exit-code "https://github.com/$owner/$repo" "refs/heads/$ref" | cut -f1)
 
-        if [ "$mode" != push ] && [ "$master $chan" = "$(cat "$state/deployed" 2>/dev/null)" ] &&
-          [ "$(readlink -f /run/current-system)" = "$(readlink -f "$state/result")" ]; then
-          echo "Up to date: master $master, $ref $chan."
-          return 0
+        if [ "$mode" != push ] && [ "$master $chan" = "$(cat "$state/deployed" 2>/dev/null)" ]; then
+          # Only `upd` puts a running system that differs (a rollback, a
+          # boot that fell back) back on the deployed one. At night that
+          # would switch into a generation that failed to boot, every night.
+          if [ "$mode" = nightly ] ||
+            [ "$(readlink -f /run/current-system)" = "$(readlink -f "$state/result")" ]; then
+            echo "Up to date: master $master, $ref $chan."
+            return 0
+          fi
         fi
 
         echo "Building master $master with $ref $chan."
@@ -107,6 +135,7 @@ let
           ${config.system.build.nixos-rebuild}/bin/nixos-rebuild --no-reexec switch --store-path "$new"
         fi
         echo "$master $chan" >"$state/deployed"
+        echo "$modified" >"$state/modified"
         if [ "$(readlink -f /run/current-system/kernel)" != "$(readlink -f /run/booted-system/kernel)" ]; then
           echo "New kernel: reboot at 04:30 (or now: doas systemctl reboot)."
         fi
@@ -132,9 +161,20 @@ in
     # The switch must not stop or restart the unit that runs it.
     restartIfChanged = false;
     unitConfig.X-StopOnRemoval = false;
-    environment.HOME = "/root";
+    environment = {
+      HOME = "/root";
+      # A stalled HTTPS transfer (under 1 KB/s for a minute) fails git
+      # instead of hanging.
+      GIT_HTTP_LOW_SPEED_LIMIT = "1000";
+      GIT_HTTP_LOW_SPEED_TIME = "60";
+    };
     serviceConfig = {
       Type = "oneshot";
+      # A oneshot has no start timeout by default: one hung run would hold
+      # the lock and block every later deploy and the nightly reboot, with
+      # no alert. A timeout counts as a failure (alert); the switch itself
+      # runs in its own unit, so killing this one mid-switch is safe.
+      TimeoutStartSec = "3h";
       StateDirectory = "auto-deploy";
       ExecStart = "${lib.getExe deploy} %i";
     };
@@ -149,9 +189,9 @@ in
     timerConfig.OnCalendar = "*-*-* 04:30";
   };
 
-  # Alerts when this boot isn't the newest generation: systemd-boot gave up
-  # on it after three failed boots (boot counting) and fell back. Only at
-  # boot: after a switch, current and booted differ anyway.
+  # Alerts when this boot isn't the newest generation: usually systemd-boot
+  # gave up on it after three failed boots (boot counting) and fell back.
+  # Only at boot: after a switch, current and booted differ anyway.
   systemd.services.boot-generation-check = {
     description = "Booted the newest generation";
     wantedBy = [ "multi-user.target" ];
@@ -163,7 +203,9 @@ in
       newest=$(readlink -f /nix/var/nix/profiles/system)
       if [ "$booted" != "$newest" ]; then
         echo "Booted $booted, but the newest generation is $newest:"
-        echo "its boot failed three times and systemd-boot fell back to this one."
+        echo "most likely it failed to boot three times and systemd-boot fell back to"
+        echo "this one (or its bootloader install failed, e.g. a full ESP)."
+        echo "Check: doas bootctl list"
         exit 1
       fi
     '';
