@@ -47,6 +47,9 @@ let
       coreutils
       gitMinimal
       jq
+      # ssh-keygen: Nix checks the commit signature (verifyCommit) through
+      # git, which calls it. A service's PATH doesn't have it otherwise.
+      openssh
       util-linux # flock
       config.nix.package
       config.systemd.package

@@ -82,7 +82,10 @@ in
   # is /dev/watchdog0 here (the board also has intel_oc_wdt); on this PCH
   # i2c_i801 creates the iTCO device. Waiting at the LUKS prompt doesn't
   # trigger it: systemd keeps pinging meanwhile.
-  # Check: journalctl -b -g watchdog  (an initrd line before the switch root)
+  # The module loads after PID 1 starts, and systemd retries opening the
+  # device only every 30-60 s, so a normal 6 s initrd never arms it (one
+  # "Using hardware watchdog" line, after the switch root); an initrd that
+  # hangs does get it within a minute.
   systemd.settings.Manager.RuntimeWatchdogSec = "120s";
   boot.initrd.systemd.settings.Manager.RuntimeWatchdogSec = "120s";
   boot.initrd.kernelModules = [
