@@ -214,6 +214,10 @@ in
   # AnkiConnect `sync` returns an error (instead of a dialog) when AnkiWeb
   # demands a full sync; this unit then fails and shows in `systemctl --failed`.
   # Fix with `doas anki-headless download`.
+  # A failed sync is retried 3 times, 3 minutes apart, so a short internet
+  # outage doesn't alert; a real error alerts ~10 minutes late. In the script
+  # rather than Restart=: systemd has no attempt limit except the start rate
+  # limit, which would also block the timer's next starts.
   systemd.services.anki-sync = {
     description = "Sync headless Anki with AnkiWeb";
     after = [ "anki.service" ];
@@ -222,10 +226,14 @@ in
       Type = "oneshot";
       DynamicUser = true;
       ExecStart = pkgs.writeShellScript "anki-sync" ''
-        out=$(${pkgs.curl}/bin/curl -sS --max-time 120 http://127.0.0.1:8765 \
-          -d '{"action": "sync", "version": 6}')
-        echo "$out"
-        [ "$(echo "$out" | ${pkgs.jq}/bin/jq -r .error)" = null ]
+        for try in 1 2 3 4; do
+          out=$(${pkgs.curl}/bin/curl -sS --max-time 120 http://127.0.0.1:8765 \
+            -d '{"action": "sync", "version": 6}')
+          echo "$out"
+          [ "$(echo "$out" | ${pkgs.jq}/bin/jq -r .error)" = null ] && exit 0
+          [ "$try" = 4 ] || sleep 180
+        done
+        exit 1
       '';
     };
   };
