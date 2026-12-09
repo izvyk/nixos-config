@@ -1,19 +1,24 @@
-# Speaker correction, as PipeWire smart filters: apps keep playing to the
-# real sink and WirePlumber slots the filter in front of it. Headphones,
-# Bluetooth and other outputs bypass them.
+# Laptop speakers: Lenovo's own Dolby tuning for this exact codec (ALC287,
+# subsystem 17aa:380d), taken from the Windows audio driver and converted at
+# build time. Dolby/Lenovo data, so the repo (public) holds only the hashes;
+# nothing derived from it is committed.
+#
+# The filter graph runs inside the speaker sink itself (audioconvert's
+# filter-graph, set by WirePlumber's node.filter-graph.rules): no extra node,
+# nothing new in GNOME, and it goes away with the sink when dock mode
+# reserves the card. Headphones, Bluetooth and HDMI are other sinks.
 { pkgs, lib, ... }:
 
 let
+  speakerSink = "alsa_output.pci-0000_03_00.6.HiFi__Speaker__sink";
+
   # LSP: the Dolby chain. Calf: the saturator behind the virtual bass.
+  # PipeWire itself loads them, since the graph runs in the sink.
   lv2Packages = [
     pkgs.lsp-plugins
     pkgs.calf
   ];
 
-  # Laptop speakers: Lenovo's own Dolby tuning for this exact codec
-  # (ALC287, subsystem 17aa:380d), taken from the Windows audio driver and
-  # converted at build time. Dolby/Lenovo data, so the repo (public) holds
-  # only the hashes; nothing derived from it is committed.
   dolbyTuning =
     pkgs.runCommand "speaker-dolby-tuning"
       {
@@ -36,9 +41,11 @@ let
             ps.scipy
           ]))
           pkgs.lilv # lv2info: the converter checks the conf against the plugins
-          pkgs.pipewire # spa-json-dump: same check
+          pkgs.pipewire # spa-json-dump: same check, and the conversion below
+          pkgs.jq
         ];
         LV2_PATH = lib.makeSearchPath "lib/lv2" lv2Packages;
+        inherit speakerSink;
       }
       ''
         export HOME=$TMPDIR
@@ -54,29 +61,33 @@ let
           --output-dir ee --irs-dir irs \
           --skip-ee-check --no-reload --skip-closing --no-color
 
+        # The converter writes a filter-chain conf; only its filter graph is
+        # used. The .irs it references stays in $out/share/speaker-dolby.
         python3 "$converter/ee_to_pipewire.py" ee/Dolby-Balanced.json \
-          --irs-dir irs --pipewire-confd-dir "$out/share/pipewire/pipewire.conf.d" \
-          --target-sink alsa_output.pci-0000_03_00.6.HiFi__Speaker__sink \
+          --irs-dir irs --pipewire-confd-dir "$out/share/speaker-dolby" \
+          --target-sink "$speakerSink" \
           --speaker-port-hook off --skip-next-steps --no-color
+        conf=$out/share/speaker-dolby/Dolby_Balanced.conf
 
         # The chain came out 3.7 dB quieter (A-weighted, on music) than no
         # filter, and quieter sounded worse in an A/B by ear; level-matched it
         # sounded better. Make it up in front of the final limiter, which
         # holds the peaks at -1 dBFS.
-        conf=$out/share/pipewire/pipewire.conf.d/Dolby_Balanced.conf
         sed -i '/name = "limiter"/,/}/ s/^\( *g_in = \)1$/\11.531/' "$conf"
         grep -q 'g_in = 1.531' "$conf"
 
-        # A smart filter's sink would show up in GNOME as an output of its
-        # own, and picking it breaks routing when the filter goes away.
-        # pipewire-pulse lists only nodes of class exactly Audio/Sink, while
-        # WirePlumber links Audio/Sink/Internal like any sink: hidden from
-        # GNOME, still in front of the speaker.
-        sed -i 's|media.class = "Audio/Sink"$|media.class = "Audio/Sink/Internal"|' "$conf"
-        grep -q 'Audio/Sink/Internal' "$conf"
+        mkdir -p $out/share/wireplumber/wireplumber.conf.d
+        spa-json-dump "$conf" | jq --arg sink "$speakerSink" '{
+          "node.filter-graph.rules": [ {
+            matches: [ { "node.name": $sink } ],
+            actions: {
+              "create-filter-graph": [ .["context.modules"][0].args["filter.graph"] ]
+            }
+          } ]
+        }' > $out/share/wireplumber/wireplumber.conf.d/90-speaker-dolby.conf
       '';
 in
 {
   services.pipewire.extraLv2Packages = lv2Packages;
-  services.pipewire.configPackages = [ dolbyTuning ];
+  services.pipewire.wireplumber.configPackages = [ dolbyTuning ];
 }
