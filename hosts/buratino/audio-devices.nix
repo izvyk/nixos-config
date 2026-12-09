@@ -1,14 +1,31 @@
 # Audio device names and the WH-XB900N's microphone.
-{ ... }:
+{ pkgs, ... }:
 
 let
   xb900n = "38:18:4C:17:29:6C";
   xb900nCard = "bluez_card.38_18_4C_17_29_6C";
+
+  # GNOME labels hardware outputs and inputs "<port> – <card>". The card part
+  # is device.description (rules below). The port part is the ALSA UCM
+  # device's Comment, which no PipeWire or WirePlumber setting overrides;
+  # HDMI's is "HDMI / DisplayPort <n> Output". A copy of the UCM files with
+  # that one line changed, handed only to PipeWire and WirePlumber (alsa-lib
+  # reads ALSA_CONFIG_UCM2), makes it "Speaker <n> – Monitor" without
+  # rebuilding alsa-lib and everything on top of it. The monitor's own name
+  # (from ELD) only reaches port properties GNOME doesn't show.
+  ucm = pkgs.alsa-ucm-conf.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace ucm2/codecs/hda/hdmi.conf --replace-fail \
+        'Comment "HDMI / DisplayPort ''${var:__Number} Output"' \
+        'Comment "Speaker ''${var:__Number}"'
+    '';
+  });
+  ucmEnv.ALSA_CONFIG_UCM2 = "${ucm}/share/alsa/ucm2";
 in
 {
-  # GNOME labels hardware outputs and inputs "<port> – <card>". The port part
-  # (Speaker, Digital Microphone, HDMI / DisplayPort 1 Output) comes from
-  # ALSA UCM and can't be renamed here; the card part can.
+  systemd.user.services.pipewire.environment = ucmEnv;
+  systemd.user.services.wireplumber.environment = ucmEnv;
+
   services.pipewire.wireplumber.extraConfig."50-device-names" = {
     "monitor.alsa.rules" = [
       {
@@ -17,7 +34,7 @@ in
       }
       {
         matches = [ { "device.name" = "alsa_card.pci-0000_03_00.1"; } ];
-        actions.update-props."device.description" = "Display";
+        actions.update-props."device.description" = "Monitor";
       }
     ];
     "monitor.bluez.rules" = [
