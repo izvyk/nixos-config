@@ -40,7 +40,13 @@ in
     "monitor.bluez.rules" = [
       {
         matches = [ { "device.name" = xb900nCard; } ];
-        actions.update-props."device.description" = "WH-XB900N";
+        actions.update-props = {
+          "device.description" = "WH-XB900N";
+          # Profiles PipeWire connects itself if the device didn't. Empty by
+          # default, and the headphones bring up only HFP on their own when
+          # PipeWire restarts under a live connection, leaving no A2DP.
+          "bluez5.auto-connect" = [ "a2dp_sink" ];
+        };
       }
     ];
   };
