@@ -25,8 +25,9 @@ let
       --playback-props='{ node.name = phone_mic node.description = "Pixel 8" media.class = Audio/Source audio.position = [ FL FR ] }' &
 
     # PIPEWIRE_PROPS is read by every PipeWire stream the process opens;
-    # only the target is set, since SDL opens more than one.
-    export PIPEWIRE_PROPS='{ target.object = phone_mic_in node.dont-reconnect = true }'
+    # only the target is set, since SDL opens more than one. Without the
+    # loopback, play nowhere rather than fall back to the speakers.
+    export PIPEWIRE_PROPS='{ target.object = phone_mic_in node.dont-reconnect = true node.dont-fallback = true }'
     exec ${pkgs.scrcpy}/bin/scrcpy --select-usb --no-video --no-window --no-control \
       --audio-source=mic --require-audio
   '';
@@ -44,6 +45,8 @@ in
   systemd.user.services.phone-mic = {
     description = "Pixel 8 microphone as a PipeWire source";
     bindsTo = [ deviceUnit ];
+    # pw-loopback dies with PipeWire; come back with it
+    partOf = [ "pipewire.service" ];
     after = [
       deviceUnit
       "pipewire.service"
@@ -54,8 +57,14 @@ in
       SDL_AUDIO_DRIVER = "pipewire";
     };
     serviceConfig = {
+      # Until adb has the phone (it may not be authorized yet right after
+      # plugging in), so the "Pixel 8" input doesn't come and go with every
+      # failed attempt. adb shares one server per user: one started without
+      # ADB_LIBUSB (an old shell) never sees the phone in webcam mode, and
+      # this waits until it is gone.
+      ExecStartPre = "${pkgs.android-tools}/bin/adb wait-for-usb-device";
+      TimeoutStartSec = "infinity";
       ExecStart = phoneMic;
-      # The phone may not have authorized adb yet right after plugging in.
       Restart = "on-failure";
       RestartSec = 5;
     };

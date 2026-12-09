@@ -89,9 +89,10 @@ in
     cutils = require ("common-utils")
     log = Log.open_topic ("s-node")
 
-    -- bound id -> object.serial of each node currently hidden. The serial
-    -- identifies the node after removal, when its bound id is gone and may
-    -- be reused by another object.
+    -- WirePlumber object id -> bound id of each node currently hidden. Keyed
+    -- by the object, as node/software-dsp.lua does: on removal the proxy is
+    -- already unbound (no bound id, no properties), and PipeWire reuses the
+    -- bound id for the next object.
     hidden = {}
 
     clients_om = ObjectManager { Interest { type = "client" } }
@@ -101,7 +102,9 @@ in
       if p ["wireplumber.daemon"] then
         return false
       end
-      local access = p ["pipewire.access"]
+      -- as WirePlumber's own access scripts decide; Perm.ALL is what these
+      -- clients get by default, so restoring it grants nothing new
+      local access = cutils.get_client_access (p)
       return access == nil or access == "unrestricted" or access == "default"
     end
 
@@ -154,14 +157,13 @@ in
       for node in nodes_om:iterate {
         Constraint { "device.id", "=", tostring (device ["bound-id"]), type = "pw" },
       } do
-        local id = node ["bound-id"]
         local d = tonumber (node.properties ["card.profile.device"])
         local hide = d ~= nil and unavailable [d] == true
-        if hide ~= (hidden [id] ~= nil) then
+        if hide ~= (hidden [node.id] ~= nil) then
           log:info (node, (hide and "hiding " or "showing ") ..
               tostring (node.properties ["node.name"]))
-          setVisible (id, not hide)
-          hidden [id] = hide and node.properties ["object.serial"] or nil
+          setVisible (node ["bound-id"], not hide)
+          hidden [node.id] = hide and node ["bound-id"] or nil
         end
       end
     end
@@ -171,6 +173,7 @@ in
       interests = {
         EventInterest {
           Constraint { "event.type", "=", "device-params-changed" },
+          Constraint { "event.subject.param-id", "c", "EnumRoute", "Profile" },
         },
         EventInterest {
           Constraint { "event.type", "=", "device-added" },
@@ -213,20 +216,15 @@ in
         },
       },
       execute = function (event)
-        local serial = event:get_subject ().properties ["object.serial"]
-        for id, s in pairs (hidden) do
-          if s == serial then
-            hidden [id] = nil
-          end
-        end
+        hidden [event:get_subject ().id] = nil
       end
     }:register ()
 
     -- clients that connect later don't see what is hidden either
     clients_om:connect ("object-added", function (_, client)
       if isManaged (client) then
-        for id in pairs (hidden) do
-          client:update_permissions { [id] = Perm.NONE }
+        for _, bound_id in pairs (hidden) do
+          client:update_permissions { [bound_id] = Perm.NONE }
         end
       end
     end)
