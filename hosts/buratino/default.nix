@@ -21,6 +21,7 @@ in
     ./hardware-configuration.nix
     ./gnome.nix
     ./dock-mode.nix
+    ./speakers.nix
     ./input.nix
     ./home-manager.nix
     ./network.nix
