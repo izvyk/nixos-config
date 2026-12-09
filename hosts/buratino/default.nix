@@ -23,6 +23,7 @@ in
     ./dock-mode.nix
     ./speakers.nix
     ./audio-devices.nix
+    ./phone-mic.nix
     ./input.nix
     ./home-manager.nix
     ./network.nix
@@ -558,25 +559,6 @@ in
   # when an X app connects.
   services.pipewire.extraConfig.pipewire."10-no-x11-bell"."context.properties"."module.x11.bell" =
     false;
-
-  services.pipewire.extraConfig.pipewire."99-virtual-mic" = {
-    "context.modules" = [
-      {
-        name = "libpipewire-module-loopback";
-        args = {
-          "node.description" = "Pixel 8 Virtual Mic";
-          "capture.props" = {
-            "media.class" = "Audio/Sink";
-            "audio.position" = [ "MONO" ];
-          };
-          "playback.props" = {
-            "media.class" = "Audio/Source";
-            "audio.position" = [ "MONO" ];
-          };
-        };
-      }
-    ];
-  };
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
