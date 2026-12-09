@@ -246,6 +246,13 @@ in
           screenshot = [ "Print" ];
           show-screenshot-ui = [ "<Shift>Print" ];
           toggle-application-view = [ ];
+          # Default Super+V / Super+M: taken by custom5 (clipboard) and minimize.
+          toggle-message-tray = [ ];
+          # The brightness keys (laptop Fn, IQUNIX Space+1/2) use the brightness
+          # script like the mouse (custom10/11), so they also reach the external
+          # monitor under the pointer.
+          screen-brightness-down = [ ];
+          screen-brightness-up = [ ];
         };
 
         "org/gnome/settings-daemon/plugins/media-keys" = {
@@ -269,6 +276,8 @@ in
             "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom7/"
             "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom8/"
             "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom9/"
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom10/"
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom11/"
           ];
         };
 
@@ -308,6 +317,20 @@ in
           binding = "F17";
           command = "/home/${username}/.local/bin/brightness up";
           name = "Brightness up";
+        };
+
+        # A key press is one event, the wheel sends dozens: 4% per press, on the
+        # panel and on monitors alike.
+        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom10" = {
+          binding = "XF86MonBrightnessDown";
+          command = "/home/${username}/.local/bin/brightness down 4";
+          name = "Brightness down (keys)";
+        };
+
+        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom11" = {
+          binding = "XF86MonBrightnessUp";
+          command = "/home/${username}/.local/bin/brightness up 4";
+          name = "Brightness up (keys)";
         };
 
         "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom5" = {
