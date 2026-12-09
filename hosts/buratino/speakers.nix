@@ -1,10 +1,6 @@
 # Speaker correction, as PipeWire smart filters: apps keep playing to the
 # real sink and WirePlumber slots the filter in front of it. Headphones,
 # Bluetooth and other outputs bypass them.
-#
-# GNOME also lists each filter as an output of its own. Pick the real device
-# ("Speaker"), not the filter: the filter is applied anyway, and with the
-# filter as the default, disabling it leaves apps playing into nothing.
 { pkgs, lib, ... }:
 
 let
@@ -70,6 +66,14 @@ let
         conf=$out/share/pipewire/pipewire.conf.d/Dolby_Balanced.conf
         sed -i '/name = "limiter"/,/}/ s/^\( *g_in = \)1$/\11.531/' "$conf"
         grep -q 'g_in = 1.531' "$conf"
+
+        # A smart filter's sink would show up in GNOME as an output of its
+        # own, and picking it breaks routing when the filter goes away.
+        # pipewire-pulse lists only nodes of class exactly Audio/Sink, while
+        # WirePlumber links Audio/Sink/Internal like any sink: hidden from
+        # GNOME, still in front of the speaker.
+        sed -i 's|media.class = "Audio/Sink"$|media.class = "Audio/Sink/Internal"|' "$conf"
+        grep -q 'Audio/Sink/Internal' "$conf"
       '';
 in
 {
