@@ -143,6 +143,7 @@ in
 
         swayimg
         libheif
+        libjxl # cjxl/djxl: the photo library is JPEG XL; Nautilus "JXL to JPG"
         parallel
         imagemagickBig
         # unzip
