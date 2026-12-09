@@ -24,6 +24,7 @@ in
     ./speakers.nix
     ./audio-devices.nix
     ./phone-mic.nix
+    ./cameras.nix
     ./input.nix
     ./home-manager.nix
     ./network.nix
