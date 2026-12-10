@@ -150,7 +150,6 @@ in
         dotool
         tesseract-ocr
         zbar
-        trash-cli
         pulseaudio
         ddcutil
 
