@@ -12,6 +12,10 @@
   imports = [ inputs.casting-filter.nixosModules.default ];
 
   age.secrets.casting-filter-env.file = ../../secrets/casting-filter-env.age;
+  # OWNER_ID=<his id> alone, read after the env file, so it wins over the
+  # one there (EnvironmentFile below). Separate because the env file only
+  # decrypts on tortila; fold it back in with `doas agenix -e` there.
+  age.secrets.casting-filter-owner.file = ../../secrets/casting-filter-owner.age;
 
   services.casting-filter = {
     enable = true;
@@ -29,6 +33,10 @@
   # `doas systemctl restart casting-filter`. Manual starts and deploys count
   # too, so 5 restarts within 30 minutes by hand also trip it.
   systemd.services.casting-filter = {
+    serviceConfig.EnvironmentFile = lib.mkForce [
+      config.age.secrets.casting-filter-env.path
+      config.age.secrets.casting-filter-owner.path
+    ];
     startLimitIntervalSec = lib.mkForce 1800;
     startLimitBurst = 5;
   };

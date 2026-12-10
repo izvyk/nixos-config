@@ -20,5 +20,6 @@ in
   "hermes-env.age".publicKeys = [ serverRoot ];
   "backup-luks.age".publicKeys = [ serverRoot ];
   "casting-filter-env.age".publicKeys = [ serverRoot ];
+  "casting-filter-owner.age".publicKeys = [ serverRoot ];
   "tortila-alerts-env.age".publicKeys = [ serverRoot ];
 }
