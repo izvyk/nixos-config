@@ -250,7 +250,7 @@ in
           toggle-message-tray = [ ];
           # The brightness keys (laptop Fn, IQUNIX Space+1/2) use the brightness
           # script like the mouse (custom10/11), so they also reach the external
-          # monitor under the pointer.
+          # monitor under the pointer, in the lock screen too.
           screen-brightness-down = [ ];
           screen-brightness-up = [ ];
         };
@@ -320,17 +320,20 @@ in
         };
 
         # A key press is one event, the wheel sends dozens: 4% per press, on the
-        # panel and on monitors alike.
+        # panel and on monitors alike. enable-in-lockscreen: GNOME's own keys
+        # work there, so these must too (pointer-monitor stays on while locked).
         "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom10" = {
           binding = "XF86MonBrightnessDown";
           command = "/home/${username}/.local/bin/brightness down 4";
           name = "Brightness down (keys)";
+          enable-in-lockscreen = true;
         };
 
         "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom11" = {
           binding = "XF86MonBrightnessUp";
           command = "/home/${username}/.local/bin/brightness up 4";
           name = "Brightness up (keys)";
+          enable-in-lockscreen = true;
         };
 
         "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom5" = {
@@ -455,7 +458,6 @@ in
       home.packages = with pkgs; [
         # gnomeExtensions.paperwm
         gnomeExtensions.caffeine
-        gnomeExtensions.brightness-control-using-ddcutil
         # gnomeExtensions.clipboard-indicator
         disconnect-wifi
         (withShell51 gnomeExtensions.do-not-disturb-while-screen-sharing-or-recording)
@@ -473,7 +475,6 @@ in
         gnomeExtensions.vicinae
         # It only resets by itself on ActiveChanged, so on-lock also calls it.
         gnomeExtensions.keyboard-reset
-        # gnomeExtensions.brightness-control-using-ddcutil
         gnomeExtensions.touchpad-gesture-customization
 
         nautilus

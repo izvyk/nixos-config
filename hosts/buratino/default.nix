@@ -73,10 +73,7 @@ in
     isNormalUser = true;
     uid = 1000;
     shell = pkgs.fish;
-    extraGroups = [
-      "wheel"
-      "video"
-    ];
+    extraGroups = [ "wheel" ];
   };
 
   age.secrets."btrbk-ssh-key" = {
@@ -156,7 +153,6 @@ in
     enable = true;
 
     languagePacks = [
-      "en-US"
       "de"
       "ru"
     ];
@@ -164,12 +160,8 @@ in
     policies = {
       DisableTelemetry = true;
       DisableFirefoxStudies = true;
-      DisablePocket = true;
       DisableProfileImport = true;
       DisableSetDesktopBackground = true;
-      DisplayMenuBar = "never";
-      DontCheckDefaultBrowser = true;
-      HardwareAcceleration = true;
       # Passwords live in KeePassXC. Sync's own login keeps working: it uses the
       # login storage directly, not the password manager.
       PasswordManagerEnabled = false;
@@ -241,7 +233,12 @@ in
     };
   };
 
-  programs.fish.enable = true;
+  programs.fish = {
+    enable = true;
+    # Translate the NixOS environment to fish at build time instead of
+    # running foreign-env (bash) in every new shell.
+    useBabelfish = true;
+  };
   environment.shellAliases = lib.mkForce { }; # Don't add aliases to the shell
   # direnv with nix-direnv; the fish hook is in chezmoi (portable).
   programs.direnv = {
@@ -402,7 +399,6 @@ in
   # system only provides the program; it must not depend on a user's home.
   programs.git.enable = true;
 
-  programs.gnupg.agent.enableSSHSupport = false;
   # security.pam = {
   #   u2f = {
   #     enable = true;
@@ -492,7 +488,6 @@ in
         ];
         serif = [
           "Literata"
-          "Merriweather"
 
           "Noto Serif"
           "Noto Serif CJK JP"
@@ -508,7 +503,7 @@ in
       };
 
       aliases = {
-        "ui-monospace".prefer = [ "Iosevka" ];
+        "ui-monospace".prefer = [ "Iosevka Curly" ];
         "system-ui".prefer = [ "Roboto Condensed" ];
         "ui-serif".prefer = [ "Literata" ];
         "ui-rounded".prefer = [ "Roboto Condensed" ];
@@ -581,7 +576,6 @@ in
     };
   };
   hardware.i2c.enable = true;
-  hardware.brillo.enable = true;
 
   security.sudo.enable = false;
   security.doas = {
@@ -659,7 +653,6 @@ in
 
   services.udev.packages = [
     pkgs.via
-    # pkgs.brillo
   ];
   services.udev.extraRules = ''
     # Mouse
