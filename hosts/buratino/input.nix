@@ -1,6 +1,7 @@
 {
   lib,
   pkgs,
+  username,
   ...
 }:
 
@@ -64,8 +65,12 @@ let
   # the spare F22 and F23 (without AltGr) for the layout-retype extension: word
   # or selection, and the whole line. Space rather than a letter: right after
   # a layout-switch tap you type letters, and rolling into one must not count.
+  # AltGr+L is the spare F24, which GNOME's lock key is set to (gnome.nix):
+  # Super+L, its default, tiles right. A key, not a keysym, so it works in
+  # both layouts, and L has no AltGr character in either.
   sharedAltgrLayer = {
     space = "f22";
+    l = "f24";
   };
   sharedAltgrShiftLayer = {
     space = "f23";
@@ -267,6 +272,35 @@ in
       };
     };
   };
+
+  # xkb-default-toggle (chezmoi, Super+Delete in gnome.nix) stops and starts
+  # keyd and logid for a stock keyboard, from a shortcut with no terminal to
+  # ask a password in. doas takes the last matching rule, hence mkAfter: past
+  # the password one for wheel.
+  security.doas.extraRules = lib.mkAfter (
+    lib.concatMap
+      (
+        action:
+        map
+          (service: {
+            users = [ username ];
+            noPass = true;
+            cmd = "/run/current-system/sw/bin/systemctl";
+            args = [
+              action
+              "${service}.service"
+            ];
+          })
+          [
+            "keyd"
+            "logid"
+          ]
+      )
+      [
+        "start"
+        "stop"
+      ]
+  );
 
   # keyd installs exit() itself as its SIGTERM handler (`signal(SIGTERM, exit)`
   # in keyd.c), so a clean stop exits with 15, the signal number.

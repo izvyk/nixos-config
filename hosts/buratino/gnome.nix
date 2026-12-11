@@ -35,6 +35,95 @@ let
       ];
     })
   );
+  # Custom shortcuts, each in the customN slot of its place in this list. Every
+  # slot gets all four fields, so reordering leaves no stale value behind.
+  customKeybindings =
+    lib.imap0
+      (i: k: {
+        name = "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom${toString i}";
+        value = {
+          enable-in-lockscreen = false;
+        }
+        // k;
+      })
+      [
+        {
+          name = "Terminal";
+          binding = "<Super>Return";
+          command = "ghostty";
+        }
+        {
+          name = "Vicinae: toggle";
+          binding = "<Super>d";
+          command = "vicinae toggle";
+        }
+        {
+          name = "Vicinae clipboard manager";
+          binding = "<Super>v";
+          command = "vicinae deeplink vicinae://launch/clipboard/history";
+        }
+        {
+          name = "Vicinae emoji picker";
+          binding = "<Super>period";
+          command = "vicinae deeplink vicinae://launch/core/search-emojis";
+        }
+        {
+          name = "Correct German text in the clipboard";
+          binding = "<Super>g";
+          command = "/home/${username}/.local/bin/de-fix";
+        }
+        # GNOME locks the screen (animated) before every sleep and holds the
+        # sleep until it's done, so asking for sleep is lock-and-sleep in one.
+        {
+          name = "Lock and sleep";
+          binding = "F21";
+          command = "${pkgs.systemd}/bin/systemctl suspend-then-hibernate";
+        }
+        # The mouse's thumb wheel (F14/F15), and with the right button held, its
+        # brightness (F16/F17).
+        {
+          name = "Volume down";
+          binding = "F14";
+          command = "/home/${username}/.local/bin/volume down";
+        }
+        {
+          name = "Volume up";
+          binding = "F15";
+          command = "/home/${username}/.local/bin/volume up";
+        }
+        {
+          name = "Brightness down";
+          binding = "F16";
+          command = "/home/${username}/.local/bin/brightness down";
+        }
+        {
+          name = "Brightness up";
+          binding = "F17";
+          command = "/home/${username}/.local/bin/brightness up";
+        }
+        # A key press is one event, the wheel sends dozens: 4% per press, on the
+        # panel and on monitors alike. enable-in-lockscreen: GNOME's own keys
+        # work there, so these must too (pointer-monitor stays on while locked).
+        {
+          name = "Brightness down (keys)";
+          binding = "XF86MonBrightnessDown";
+          command = "/home/${username}/.local/bin/brightness down 4";
+          enable-in-lockscreen = true;
+        }
+        {
+          name = "Brightness up (keys)";
+          binding = "XF86MonBrightnessUp";
+          command = "/home/${username}/.local/bin/brightness up 4";
+          enable-in-lockscreen = true;
+        }
+        # Stock keyboard for someone else and back: US layout, keyd and logid
+        # off (chezmoi; doas rules in input.nix).
+        {
+          name = "Toggle stock keyboard";
+          binding = "<Super>Delete";
+          command = "/home/${username}/.local/bin/xkb-default-toggle";
+        }
+      ];
 in
 {
 
@@ -89,12 +178,6 @@ in
   # No SSH agent: it can't ask for a FIDO PIN in the terminal, so verify-required
   # keys fail through it. ssh reads the key files and prompts itself.
   services.gnome.gcr-ssh-agent.enable = false;
-
-  programs.dconf.profiles.user.databases = [
-    {
-      lockAll = true; # prevents overriding
-    }
-  ];
 
   # GSConnect without programs.kdeconnect: that module opens 1714-1764 on
   # every interface (home LAN, but also any café or hotel Wi-Fi), with no
@@ -181,7 +264,7 @@ in
         };
 
       # Explicit dconf entries - GNOME Wayland reads these
-      dconf.settings = {
+      dconf.settings = lib.listToAttrs customKeybindings // {
         "org/gnome/desktop/input-sources" = {
           xkb-options = [ "fkeys:basic_13-24" ];
           sources = [
@@ -212,17 +295,8 @@ in
         };
         "org/gnome/shell/app-switcher".current-workspace-only = true;
         "org/gnome/desktop/wm/preferences" = {
-          # "button-layout".appmenu = [
-          #   "minimize"
-          #   "close"
-          # ];
+          button-layout = "appmenu:minimize,close";
           focus-mode = "sloppy";
-        };
-        "org/gnome/desktop/wm/preferences/button-layout" = {
-          appmenu = [
-            "minimize"
-            "close"
-          ];
         };
         "org/gnome/desktop/screensaver".lock-delay = lib.gvariant.mkUint32 30;
         "system/locale".region = "de_DE.UTF-8";
@@ -235,29 +309,48 @@ in
           close = [ "<Super>q" ];
           cycle-windows = [ ];
           cycle-windows-backward = [ ];
+          # Every window on the physical Alt+Tab (Ctrl+Tab: keyd swaps Ctrl and
+          # Alt), apps on Super+Tab, the current app's windows on Super+`.
+          # GNOME's defaults also put the last two on Alt.
           switch-windows = [ "<Control>Tab" ];
           switch-windows-backward = [ "<Shift><Control>Tab" ];
-          # To avoid confusions when switching between iqunix keyboard and laptop keyboard
-          unmaximize = [ "<Super>j" ];
-          maximize = [ "<Super>k" ];
-          minimize = [ "<Super>m" ];
+          switch-applications = [ "<Super>Tab" ];
+          switch-applications-backward = [ "<Shift><Super>Tab" ];
+          switch-group = [ "<Super>Above_Tab" ];
+          switch-group-backward = [ "<Shift><Super>Above_Tab" ];
+          toggle-fullscreen = [ "F11" ];
+          # Window placement on Super+H/J/K/L instead of the arrows, the same on
+          # every keyboard. H/L tile and K maximizes, each toggling back; J hides.
+          maximize = [ ];
+          unmaximize = [ ];
+          toggle-maximized = [ "<Super>k" ];
+          minimize = [ "<Super>j" ];
+          # With two layouts, backward is the same as Super+Space.
+          switch-input-source-backward = [ ];
+          # Like Super+H/J/K/L, in place of the default Super+Shift+arrows.
+          move-to-monitor-left = [ "<Super><Shift>h" ];
+          move-to-monitor-down = [ "<Super><Shift>j" ];
+          move-to-monitor-up = [ "<Super><Shift>k" ];
+          move-to-monitor-right = [ "<Super><Shift>l" ];
         };
         "org/gnome/shell/keybindings" = {
           screenshot = [ "Print" ];
           show-screenshot-ui = [ "<Shift>Print" ];
+          # The app grid's Super+A goes to notifications and the calendar, whose
+          # default Super+V is the clipboard.
           toggle-application-view = [ ];
-          # Default Super+V / Super+M: taken by custom5 (clipboard) and minimize.
-          toggle-message-tray = [ ];
+          toggle-message-tray = [ "<Super>a" ];
           # The brightness keys (laptop Fn, IQUNIX Space+1/2) use the brightness
-          # script like the mouse (custom10/11), so they also reach the external
+          # script like the mouse (customKeybindings), so they also reach the external
           # monitor under the pointer, in the lock screen too.
           screen-brightness-down = [ ];
           screen-brightness-up = [ ];
         };
 
         "org/gnome/settings-daemon/plugins/media-keys" = {
-          # F21 is lock-and-sleep (custom9).
-          screensaver = [ ];
+          # Lock alone: AltGr+L via keyd (input.nix). F21 is lock-and-sleep
+          # (customKeybindings).
+          screensaver = [ "F24" ];
           help = [ ];
           home = [ "<Super>e" ];
           www = [ "<Super>w" ];
@@ -265,99 +358,7 @@ in
           # keeps a key once set, and these would fire as well.
           volume-down-precise = [ ];
           volume-up-precise = [ ];
-          custom-keybindings = [
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom3/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom4/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom5/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom6/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom7/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom8/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom9/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom10/"
-            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom11/"
-          ];
-        };
-
-        # GNOME locks the screen (animated) before every sleep and holds the
-        # sleep until it's done, so asking for sleep is lock-and-sleep in one.
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom9" = {
-          binding = "F21";
-          command = "${pkgs.systemd}/bin/systemctl suspend-then-hibernate";
-          name = "Lock and sleep";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0" = {
-          binding = "<Super>Return";
-          command = "ghostty";
-          name = "Terminal";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1" = {
-          binding = "F14";
-          command = "/home/${username}/.local/bin/volume down";
-          name = "Volume down";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2" = {
-          binding = "F15";
-          command = "/home/${username}/.local/bin/volume up";
-          name = "Volume up";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom3" = {
-          binding = "F16";
-          command = "/home/${username}/.local/bin/brightness down";
-          name = "Brightness down";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom4" = {
-          binding = "F17";
-          command = "/home/${username}/.local/bin/brightness up";
-          name = "Brightness up";
-        };
-
-        # A key press is one event, the wheel sends dozens: 4% per press, on the
-        # panel and on monitors alike. enable-in-lockscreen: GNOME's own keys
-        # work there, so these must too (pointer-monitor stays on while locked).
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom10" = {
-          binding = "XF86MonBrightnessDown";
-          command = "/home/${username}/.local/bin/brightness down 4";
-          name = "Brightness down (keys)";
-          enable-in-lockscreen = true;
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom11" = {
-          binding = "XF86MonBrightnessUp";
-          command = "/home/${username}/.local/bin/brightness up 4";
-          name = "Brightness up (keys)";
-          enable-in-lockscreen = true;
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom5" = {
-          binding = "<Super>v";
-          command = "vicinae deeplink vicinae://launch/clipboard/history";
-          name = "Vicinae clipboard manager";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom6" = {
-          binding = "<Super>d";
-          command = "vicinae toggle";
-          name = "Vicinae: toggle";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom7" = {
-          binding = "<Super>period";
-          command = "vicinae deeplink vicinae://launch/core/search-emojis";
-          name = "Vicinae emoji picker";
-        };
-
-        "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom8" = {
-          binding = "<Super>g";
-          command = "/home/${username}/.local/bin/de-fix";
-          name = "Correct German text in the clipboard";
+          custom-keybindings = map (k: "/${k.name}/") customKeybindings;
         };
 
         "org/gnome/mutter" = {
