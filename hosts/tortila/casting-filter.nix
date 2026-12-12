@@ -6,16 +6,16 @@
 # he writes it with /profile in the bot.
 #
 # Setup is in the bot's README. Here the secrets live in
-# `agenix -e casting-filter-env.age` (in secrets/). Logs:
+# secrets/casting-filter-env.age: TG_API_ID, TG_API_HASH, BOT_TOKEN,
+# LLM_API_KEY, OWNER_ID, and for the application bot APPLY_BOT_TOKEN and
+# APPLY_LLM_API_KEY. Only tortila's host key decrypts it: to change it,
+# decrypt there (doas age -d -i /etc/ssh/ssh_host_ed25519_key) and
+# encrypt again to the key in secrets.nix. Logs:
 #   journalctl -u casting-filter -f
 {
   imports = [ inputs.casting-filter.nixosModules.default ];
 
   age.secrets.casting-filter-env.file = ../../secrets/casting-filter-env.age;
-  # OWNER_ID=<his id> alone, read after the env file, so it wins over the
-  # one there (EnvironmentFile below). Separate because the env file only
-  # decrypts on tortila; fold it back in with `doas agenix -e` there.
-  age.secrets.casting-filter-owner.file = ../../secrets/casting-filter-owner.age;
 
   services.casting-filter = {
     enable = true;
@@ -44,10 +44,6 @@
   # `doas systemctl restart casting-filter`. Manual starts and deploys count
   # too, so 5 restarts within 30 minutes by hand also trip it.
   systemd.services.casting-filter = {
-    serviceConfig.EnvironmentFile = lib.mkForce [
-      config.age.secrets.casting-filter-env.path
-      config.age.secrets.casting-filter-owner.path
-    ];
     startLimitIntervalSec = lib.mkForce 1800;
     startLimitBurst = 5;
   };
