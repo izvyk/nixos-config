@@ -20,6 +20,9 @@
   services.casting-filter = {
     enable = true;
     environmentFile = config.age.secrets.casting-filter-env.path;
+    # The module's default is max: too dear for ~170 chats and two profiles,
+    # and it makes a poll take minutes.
+    settings.LLM_REASONING_EFFORT = "medium";
   };
 
   # The module restarts forever (startLimitIntervalSec = 0), so the unit is
