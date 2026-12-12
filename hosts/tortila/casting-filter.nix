@@ -23,6 +23,14 @@
     # The module's default is max: too dear for ~170 chats and two profiles,
     # and it makes a poll take minutes.
     settings.LLM_REASONING_EFFORT = "medium";
+    # For a while: cheaper models judge every post too, only into the log,
+    # to pick a replacement (journalctl -u casting-filter | grep shadow).
+    settings.LLM_SHADOW_MODELS = lib.concatStringsSep " " [
+      "qwen/qwen3.7-flash@low"
+      "tencent/hy4-flash@low"
+      "mistralai/mistral-small-3.2-24b-instruct@none"
+      "meta/muse-spark-1.3-contributor@low"
+    ];
   };
 
   # The module restarts forever (startLimitIntervalSec = 0), so the unit is
