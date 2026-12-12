@@ -221,8 +221,8 @@ in
   xdg.terminal-exec = {
     enable = true;
     settings = {
-      GNOME = [ "com.mitchellh.ghostty.desktop" ];
-      default = [ "com.mitchellh.ghostty.desktop" ];
+      GNOME = [ "kitty.desktop" ];
+      default = [ "kitty.desktop" ];
     };
   };
 
@@ -624,7 +624,7 @@ in
   services.fwupd.enable = true;
 
   # Weekly nudge to run updf: a notification with a button that opens it in
-  # Ghostty. updf itself stays manual, since signing and pushing need a touch
+  # kitty. updf itself stays manual, since signing and pushing need a touch
   # on the key. tortila takes nixpkgs-stable by itself
   # (hosts/tortila/auto-deploy.nix); this moves everything else.
   # Saturday 06:00, when the laptop is usually off: Persistent fires it
@@ -637,7 +637,7 @@ in
         --icon=software-update-available --action=run="Run updf" \
         "updf" "Weekly flake.lock update.") || exit 0
       if [ "$action" = run ]; then
-        exec ${lib.getExe pkgs.unstable.ghostty} -e updf
+        exec ${lib.getExe pkgs.unstable.kitty} --single-instance --start-as=maximized updf
       fi
     '';
   };

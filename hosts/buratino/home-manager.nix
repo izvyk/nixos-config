@@ -81,7 +81,8 @@ in
       # 1. Your user-specific packages go here!
       home.packages = with pkgs; [
         # firefox
-        # On test next to Ghostty (Super+Shift+Return, gnome.nix); config in chezmoi.
+        # The terminal, since 2026-12-12 (measured against Ghostty and foot:
+        # chezmoi TODO.md); config in chezmoi.
         unstable.kitty
         # unstable.warp-terminal
         # unstable.nushell
@@ -185,19 +186,23 @@ in
         enableFirefoxIntegration = false;
       };
 
-      # Ghostty's own systemd unit and D-Bus activation (systemd.enable is the
-      # default on Linux): one windowless process from login, so Super+Return
-      # opens a window at once instead of starting GTK each time. No settings:
-      # the config is chezmoi's. The unit switches with keep-old, so a rebuild
-      # never restarts it and takes the open terminals with it.
-      programs.ghostty = {
-        enable = true;
-        package = pkgs.unstable.ghostty;
+      # kitty with no window from login: Super+Return (gnome.nix) runs kitty
+      # --single-instance, which opens its window in this process, ~65 ms
+      # instead of ~340 ms for a new one (~150 MB resident). A restart closes
+      # every kitty window, so a rebuild leaves it running (keep-old).
+      systemd.user.services.kitty = {
+        Unit = {
+          Description = "kitty instance for new terminal windows";
+          PartOf = [ "graphical-session.target" ];
+          After = [ "graphical-session.target" ];
+          X-SwitchMethod = "keep-old";
+        };
+        Service = {
+          ExecStart = "${pkgs.unstable.kitty}/bin/kitty --single-instance --start-as=hidden";
+          Restart = "on-failure";
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
       };
-      # The module installs the unit but leaves it disabled; its [Install] wants
-      # it in the graphical session.
-      xdg.configFile."systemd/user/graphical-session.target.wants/app-com.mitchellh.ghostty.service".source =
-        "${pkgs.unstable.ghostty}/share/systemd/user/app-com.mitchellh.ghostty.service";
 
       # This value determines the Home Manager release that your configuration is
       # compatible with. This helps avoid breakage when a new Home Manager release

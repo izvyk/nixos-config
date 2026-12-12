@@ -2,7 +2,7 @@
 #
 # Iosevka draws ~70 characters that Unicode says should look like emoji by
 # default (🙂 🙃 ⭐ ⚡ ❌ 🕐 …). Apps that use Iosevka as the main font (Zed,
-# Ghostty) take the glyph from it and never reach the color emoji font. This
+# the terminal) take the glyph from it and never reach the color emoji font. This
 # drops those characters from the character map, so they fall back to
 # "Apple Emoji". Text-style symbols (❤ © ™ ↔, digits) stay in Iosevka.
 # The list comes from Unicode's emoji data (Emoji_Presentation=Yes).

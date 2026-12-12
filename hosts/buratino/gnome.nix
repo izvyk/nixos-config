@@ -50,12 +50,7 @@ let
         {
           name = "Terminal";
           binding = "<Super>Return";
-          command = "ghostty";
-        }
-        # kitty on test: one process for all windows, ~60 ms per new window.
-        {
-          name = "Terminal (kitty)";
-          binding = "<Shift><Super>Return";
+          # A window in the kitty service's process (home-manager.nix).
           command = "kitty --single-instance --start-as=maximized";
         }
         {
