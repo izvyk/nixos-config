@@ -52,6 +52,12 @@ let
           binding = "<Super>Return";
           command = "ghostty";
         }
+        # kitty on test: one process for all windows, ~60 ms per new window.
+        {
+          name = "Terminal (kitty)";
+          binding = "<Shift><Super>Return";
+          command = "kitty --single-instance --start-as=maximized";
+        }
         {
           name = "Vicinae: toggle";
           binding = "<Super>d";

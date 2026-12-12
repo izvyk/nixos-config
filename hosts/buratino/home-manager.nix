@@ -81,7 +81,8 @@ in
       # 1. Your user-specific packages go here!
       home.packages = with pkgs; [
         # firefox
-        # unstable.kitty
+        # On test next to Ghostty (Super+Shift+Return, gnome.nix); config in chezmoi.
+        unstable.kitty
         # unstable.warp-terminal
         # unstable.nushell
         # yandex-music
