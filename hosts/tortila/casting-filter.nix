@@ -1,16 +1,17 @@
 { config, inputs, lib, ... }:
 # Casting filter for a friend (an actor): a reader account reads the chats
 # on the bot's own list and the castings that may fit him come from his bot.
-# Service, hardening and egress allowlist (Telegram + Haimaker only) live in
+# Service, hardening and egress allowlist (Telegram, Haimaker, Anthropic) live in
 # the module: github:izvyk/telegram-acting-filter-bot. His profile is his own:
 # he writes it with /profile in the bot.
 #
 # Setup is in the bot's README. Here the secrets live in
 # secrets/casting-filter-env.age: TG_API_ID, TG_API_HASH, BOT_TOKEN,
-# LLM_API_KEY, OWNER_ID, and for the application bot APPLY_BOT_TOKEN and
-# APPLY_LLM_API_KEY. Only tortila's host key decrypts it: to change it,
-# decrypt there (doas age -d -i /etc/ssh/ssh_host_ed25519_key) and
-# encrypt again to the key in secrets.nix. Logs:
+# LLM_API_KEY (Haimaker), ANTHROPIC_API_KEY, OWNER_ID, and for the
+# application bot APPLY_BOT_TOKEN and APPLY_LLM_API_KEY (Haimaker, unused
+# while the main model is Claude). Only tortila's host key decrypts it: to
+# change it, decrypt there (doas age -d -i /etc/ssh/ssh_host_ed25519_key)
+# and encrypt again to the key in secrets.nix. Logs:
 #   journalctl -u casting-filter -f
 {
   imports = [ inputs.casting-filter.nixosModules.default ];
@@ -23,10 +24,14 @@
     # The module's default is max: too dear for ~170 chats and two profiles,
     # and it makes a poll take minutes.
     settings.LLM_REASONING_EFFORT = "medium";
-    # Cheaper models can judge every post too, only into the log, to compare
-    # (LLM_SHADOW_MODELS, see the README). Tried in December 2026: Muse on
-    # low, Hunyuan hy4-flash, Qwen 3.7 Flash and Mistral Small 3.2 saved
-    # $1-3 a month and missed or added more; Muse on medium stayed.
+    # Claude Haiku through Anthropic's API (ANTHROPIC_API_KEY), on prepaid
+    # credits. Muse through Haimaker judges every post too, only into the
+    # log, to compare (journalctl -u casting-filter | grep shadow): one line
+    # back to it if Haiku does worse. Tried before, in December 2026: Muse
+    # on low, Hunyuan hy4-flash, Qwen 3.7 Flash and Mistral Small 3.2 saved
+    # $1-3 a month and missed or added more than Muse on medium.
+    settings.LLM_MODEL = "claude-haiku-5-5";
+    settings.LLM_SHADOW_MODELS = "meta/muse-spark-1.3-contributor";
   };
 
   # The module restarts forever (startLimitIntervalSec = 0), so the unit is
