@@ -8,10 +8,10 @@
 # Setup is in the bot's README. Here the secrets live in
 # secrets/casting-filter-env.age: TG_API_ID, TG_API_HASH, BOT_TOKEN,
 # LLM_API_KEY (Haimaker), ANTHROPIC_API_KEY, OWNER_ID, and for the
-# application bot APPLY_BOT_TOKEN and APPLY_LLM_API_KEY (Haimaker, unused
-# while the main model is Claude). Only tortila's host key decrypts it: to
-# change it, decrypt there (doas age -d -i /etc/ssh/ssh_host_ed25519_key)
-# and encrypt again to the key in secrets.nix. Logs:
+# application bot APPLY_BOT_TOKEN and APPLY_LLM_API_KEY (Haimaker, for its
+# fallback). Only tortila's host key decrypts it: to change it, decrypt
+# there (doas age -d -i /etc/ssh/ssh_host_ed25519_key) and encrypt again
+# to the key in secrets.nix. Logs:
 #   journalctl -u casting-filter -f
 {
   imports = [ inputs.casting-filter.nixosModules.default ];
@@ -32,6 +32,10 @@
     # $1-3 a month and missed or added more than Muse on medium.
     settings.LLM_MODEL = "claude-haiku-5-5";
     settings.LLM_SHADOW_MODELS = "meta/muse-spark-1.3-contributor";
+    # Asked when Haiku is out of order: the monthly credits spent (for an
+    # hour at a time till they come back), or Anthropic down. Silent; the
+    # bot's /status and the log say so.
+    settings.LLM_FALLBACK_MODEL = "meta/muse-spark-1.3-contributor";
   };
 
   # The module restarts forever (startLimitIntervalSec = 0), so the unit is

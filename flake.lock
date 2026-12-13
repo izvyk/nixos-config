@@ -27,11 +27,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797166920,
-        "narHash": "sha256-KRlRSHyporKtYtjxdCz/HdjEq8rVGeEeV5P9cy71zFk=",
+        "lastModified": 1797171262,
+        "narHash": "sha256-UybicyOTDul1lcmC4rayZJsaRqOMR8Tild074Fv1rc0=",
         "owner": "izvyk",
         "repo": "telegram-acting-filter-bot",
-        "rev": "20eacc935d947fd8ccac7ea0df20a1c1b1e089b5",
+        "rev": "5cc079b114e649ad9b53557b14f7c14a567f9601",
         "type": "github"
       },
       "original": {
