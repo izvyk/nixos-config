@@ -37,7 +37,8 @@
     # Opus on medium as the judge (from 13.12.2026, ~$6/day of the Anthropic
     # credits, Haiku on high a little more). Its first day: Muse on medium
     # agreed with it on 387 posts of 400, Haiku on medium on 367 (extra
-    # maybes against a strict profile, a few misses). From 14.12, a day of
+    # maybes against a strict profile, a few misses). From 14.12 (~13:30,
+    # with the pay rule in the prompt the cascade will use), a day of
     # Haiku and Muse on high and Sonnet on medium (~$3/day) against it, to
     # choose the models for a cascade: cheap ones on every post, a stronger
     # one deciding where they see a fit. Take Opus out after that.
