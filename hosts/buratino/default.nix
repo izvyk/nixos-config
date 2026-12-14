@@ -30,6 +30,7 @@ in
     ./network.nix
     ./virtualisation.nix
     ./hibernate-prep.nix
+    ./tsc-clocksource.nix
     ../../modules/secure-boot.nix
     ./ssh-touch-notify.nix
     ./sshd.nix

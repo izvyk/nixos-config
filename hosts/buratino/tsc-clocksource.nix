@@ -1,25 +1,29 @@
 # Keep the TSC as clocksource instead of falling back to HPET.
 #
-# Early in boot the TSC and the chipset timers (HPET and ACPI PM timer, both
-# in the FCH) sometimes disagree by a fixed few ms in one step: 7.74 ms since
-# kernel 7.0.12, 1.7 ms before. Usually it lands 0.2-1.2 s after amdgpu
-# initialises; it was never seen after boot (91 boots up to 2026-12-14). The
-# clocksource watchdog allows 250 us per 0.5 s, so it drops the TSC in about
-# 60% of boots, and every clock_gettime() then costs 1.22 us instead of
-# ~20 ns. Measured against NTP, the TSC itself runs at a steady 2096.09 MHz.
+# Firmware bug, measured 2026-12-14 (tsc-probe experiments): once per boot, in
+# about half of all boots, the TSC jumps forward by a fixed 7.74 ms. The RTC
+# (own crystal) and HPET agree with each other, so it is the TSC that moves,
+# and on all cores at once: afterwards every CPU's TSC is within 0.05 us of
+# CPU 0's, and its rate is unchanged. It happens
+# between ~1 and ~12 s after kernel start, apparently with the first deep
+# package idle (it never came while a core was kept busy). The laptop gets no
+# BIOS updates any more.
 #
-# tsc=nowatchdog is what the kernel does by itself on CPUs with TSC_ADJUST;
-# Zen 2 has constant_tsc and nonstop_tsc but lacks that flag. The cross-CPU
-# TSC sync check at boot stays on. Either way, a step during boot only moves
-# the clock once, which NTP corrects.
+# The clocksource watchdog allows 250 us per 0.5 s, so it drops the TSC in
+# those boots, and every clock_gettime() then costs 1.22 us instead of ~20 ns.
+# The kernel disables the watchdog by itself on CPUs with TSC_ADJUST, which
+# reveals firmware writes to the TSC; Zen 2 has constant_tsc and nonstop_tsc
+# but not TSC_ADJUST. With tsc=nowatchdog the jump is a one-time 7.7 ms skip of
+# the clock, which NTP absorbs. The cross-CPU TSC sync check at boot stays on.
 #
-# Workaround, not a fix: if the step lands inside the kernel's 1 s TSC
-# calibration window (11 of 91 boots), the calibration comes out 2099-2115
-# MHz, about 0.8% off, more than NTP can slew (500 ppm). The kernel has no
-# parameter to pin the frequency (tsc_early_khz is refined again), and the
-# watchdog is off now, so this unit checks the result and falls back to HPET
-# in those boots, as before. The 11 bad boots show no "Refined" line or one
-# of 2099 MHz or more; good boots refined to 2096.031-2096.081 MHz.
+# Workaround, not a fix: if the jump lands inside the kernel's 1 s TSC
+# calibration window (about 10 of 91 boots), the calibration comes out
+# 2099-2115 MHz instead of ~2096.06, a clock running up to 0.9% fast. The
+# kernel has no parameter to pin the frequency (tsc_early_khz is refined
+# again), and the watchdog is off now, so this unit checks the result and falls
+# back to HPET in those boots, as before. Good boots refined to
+# 2096.031-2096.081 MHz. dmesg is safe this early: the kernel log ring is 1 MiB
+# and holds ~100 KB by the time the main system starts.
 { pkgs, ... }:
 
 {
@@ -31,7 +35,11 @@
     before = [ "sysinit.target" "time-set.target" "shutdown.target" ];
     conflicts = [ "shutdown.target" ];
     unitConfig.DefaultDependencies = false;
-    serviceConfig.Type = "oneshot";
+    serviceConfig = {
+      Type = "oneshot";
+      # Otherwise a later job that pulls in sysinit.target runs it again.
+      RemainAfterExit = true;
+    };
     path = [ pkgs.util-linux pkgs.gnused ];
     script = ''
       cs=/sys/devices/system/clocksource/clocksource0/current_clocksource
