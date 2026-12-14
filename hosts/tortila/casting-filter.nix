@@ -31,10 +31,13 @@
     # on low, Hunyuan hy4-flash, Qwen 3.7 Flash and Mistral Small 3.2 saved
     # $1-3 a month and missed or added more than Muse on medium.
     settings.LLM_MODEL = "claude-haiku-5-5";
-    # Opus for a day (from 13.12.2026, ~$8/day of the credits): a stronger
-    # judge, to tell who is right where Haiku and Muse disagree. Take it out
-    # after that.
-    settings.LLM_SHADOW_MODELS = "meta/muse-spark-1.3-contributor claude-opus-5-5";
+    # Opus on medium as the judge (from 13.12.2026, ~$6/day of the credits,
+    # Haiku on high a little more). Its first
+    # day: Muse on medium agreed with it on 387 posts of 400, Haiku on
+    # medium on 367 (extra maybes against a strict profile, a few misses).
+    # From 14.12, a day of Haiku and Muse on high against it, to choose the
+    # main model. Take Opus out after that.
+    settings.LLM_SHADOW_MODELS = "claude-opus-5-5 claude-haiku-5-5@high meta/muse-spark-1.3-contributor@high";
     # Asked when Haiku is out of order: the monthly credits spent (for an
     # hour at a time till they come back), or Anthropic down. Silent; the
     # bot's /status and the log say so.
