@@ -589,11 +589,6 @@ in
           "COLORTERM"
         ];
       }
-      # {
-      #   noPass = true;
-      #   users = [ username ];
-      #   cmd = "${snapshotScript}/bin/agent-snapshot";
-      # }
     ];
   };
 

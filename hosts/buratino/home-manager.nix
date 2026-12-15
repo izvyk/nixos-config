@@ -18,21 +18,6 @@ let
     ];
   };
 
-  # snapshotScript = pkgs.writeShellScriptBin "agent-snapshot" ''
-  #   set -euo pipefail
-  #   AGENT_NAME="$1"
-  #   SRC="/var/agents/$AGENT_NAME"
-  #   DEST="/.snapshots/$AGENT_NAME-$(date +%Y-%m-%dT%H%M%S)"
-  #
-  #   # Basic input validation
-  #   if [[ ! "$AGENT_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
-  #     echo "Invalid agent name" >&2
-  #     exit 1
-  #   fi
-  #
-  #   exec ${pkgs.btrfs-progs}/bin/btrfs subvolume snapshot -r "$SRC" "$DEST"
-  # '';
-
 in
 {
   imports = [
@@ -129,7 +114,6 @@ in
         # Config, roles and the fish key binding are in chezmoi.
         aichat
         poppler-utils # pdftotext, for `aichat -f file.pdf`
-        # unstable.opencode
         # unstable.pi-coding-agent
         # unstable.antigravity-ide
         lazygit
@@ -168,8 +152,6 @@ in
         tuxguitar
         gnome-podcasts
         cassette
-
-        # snapshotScript
       ];
 
       programs.vicinae = {
