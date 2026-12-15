@@ -58,12 +58,15 @@
   };
 
   # A model out of order for over half an hour (Muse: Haimaker's budget
-  # spent, the gateway down): the fallback answers, silently, at Anthropic's
-  # prices. This check fails then, so alert@ (monitoring.nix) tells me, at
-  # most every 6 hours while it lasts. From the bot's log: an episode
-  # starts with "<model> out of order" and ends with "<model> answers
-  # again", or with a restart of the bot (a deploy during an outage
-  # delays the alert by half an hour).
+  # spent, the gateway down; Sonnet: Anthropic's credits): its fallback
+  # answers for it, silently. This check fails then, so alert@
+  # (monitoring.nix) tells me, at most every 6 hours while it lasts. From
+  # the bot's log, per model: an episode starts with "<model> out of order
+  # (...): <fallback> answers for N min" and ends with "<model> answers
+  # again" or a restart of the bot (a deploy during an outage delays the
+  # alert by half an hour). A hold that runs out with nothing asked (a
+  # quiet night) logs nothing: the episode counts only until its last hold
+  # ran out, plus 5 minutes, and a line after that starts a new one.
   systemd.services.casting-filter-llm-check = {
     description = "Casting filter's models answer";
     startAt = "*:0/15";
@@ -77,18 +80,26 @@
       journalctl -u casting-filter --since -2d -o short-unix -q --no-pager \
         --grep 'out of order|answers again|Started Casting filter bot' |
       awk -v now="$(date +%s)" '
-        /Started Casting filter bot/ { delete since; next }
-        { for (i = 1; i <= NF; i++) if ($i == "casting_filter.llm:") { m = $(i + 1); break } }
-        / answers again$/ { delete since[m]; next }
-        / out of order / { if (!(m in since)) { since[m] = $1; why[m] = $0 } }
+        /Started Casting filter bot/ { delete begun; delete held; next }
+        { m = ""; for (i = 1; i <= NF; i++) if ($i == "casting_filter.llm:") { m = $(i + 1); break } }
+        m == "" { next }
+        / answers again$/ { delete begun[m]; delete held[m]; next }
+        / out of order / {
+          # A hold that ran out with nothing asked logs nothing: a line after
+          # it starts a new episode.
+          if (!(m in begun) || $1 > held[m]) { begun[m] = $1; why[m] = $0 }
+          held[m] = $1 + 60 * (match($0, / answers for ([0-9]+) min/, h) ? h[1] : 60) + 300
+        }
         END {
           bad = 0
-          for (m in since) if (now - since[m] > 1800) {
-            printf "%s out of order for %d min, the fallback answers.\nFirst: %s\n", m, (now - since[m]) / 60, why[m]
+          for (m in begun) if (now <= held[m] && now - begun[m] > 1800) {
+            first = why[m]; sub(/^.*casting_filter\.llm: /, "", first)
+            printf "Out of order for %d min, since: %s\n", (now - begun[m]) / 60, first
             bad = 1
           }
           exit bad
-        }'
+        }
+      '
     '';
   };
 
