@@ -30,9 +30,11 @@
     # Mistral Small 3.2 saved $1-3 a month and missed or added more than
     # Muse on medium.
     settings.LLM_MODEL = "meta/muse-spark-1.3-contributor";
-    # The application bot stays on Claude Haiku (ANTHROPIC_API_KEY): its
-    # prompt was tuned on it.
-    settings.APPLY_LLM_MODEL = "claude-haiku-5-5";
+    # The application bot on Claude Sonnet (ANTHROPIC_API_KEY, high effort):
+    # a reply must be exact, and there are only a couple a day (~$0.05
+    # each). Its prompt was tuned on Haiku, its fallback is Muse (its own
+    # APPLY_LLM_API_KEY), since Sonnet is the filter's fallback too.
+    settings.APPLY_LLM_MODEL = "claude-sonnet-5-5";
     # No shadow models (LLM_SHADOW_MODELS) any more. 13.-15.12.2026 Opus
     # on medium judged every post (~$7/day). Against it over a day (578
     # posts x profiles): Muse on medium agreed on 93%, Muse on high 94%,
