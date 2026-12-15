@@ -1,4 +1,4 @@
-{ config, inputs, lib, ... }:
+{ config, inputs, lib, pkgs, ... }:
 # Casting filter for a friend (an actor): a reader account reads the chats
 # on the bot's own list and the castings that may fit him come from his bot.
 # Service, hardening and egress allowlist (Telegram, Haimaker, Anthropic) live in
@@ -43,8 +43,47 @@
     # worth it. Muse on high as a shadow also doubled Haimaker's spend.
     # Asked when Muse is out of order: Haimaker's balance spent or the
     # gateway down (for an hour or ten minutes at a time, see the bot's
-    # README). Silent; the bot's /status and the log say so.
-    settings.LLM_FALLBACK_MODEL = "claude-haiku-5-5";
+    # README). Silent for him; the bot's /status and the log say so, and
+    # casting-filter-llm-check below tells me. Sonnet, not Haiku: Haiku
+    # filtered alone for 10 hours on 15.12.2026 and read his "busy"
+    # dates as free; Sonnet got them right. ~$3/day of the Anthropic
+    # credits while it stands in.
+    settings.LLM_FALLBACK_MODEL = "claude-sonnet-5-5";
+  };
+
+  # A model out of order for over half an hour (Muse: Haimaker's budget
+  # spent, the gateway down): the fallback answers, silently, at Anthropic's
+  # prices. This check fails then, so alert@ (monitoring.nix) tells me, at
+  # most every 6 hours while it lasts. From the bot's log: an episode
+  # starts with "<model> out of order" and ends with "<model> answers
+  # again", or with a restart of the bot (a deploy during an outage
+  # delays the alert by half an hour).
+  systemd.services.casting-filter-llm-check = {
+    description = "Casting filter's models answer";
+    startAt = "*:0/15";
+    path = [ pkgs.gawk ];
+    serviceConfig = {
+      Type = "oneshot";
+      DynamicUser = true;
+      SupplementaryGroups = [ "systemd-journal" ];
+    };
+    script = ''
+      journalctl -u casting-filter --since -2d -o short-unix -q --no-pager \
+        --grep 'out of order|answers again|Started Casting filter bot' |
+      awk -v now="$(date +%s)" '
+        /Started Casting filter bot/ { delete since; next }
+        { for (i = 1; i <= NF; i++) if ($i == "casting_filter.llm:") { m = $(i + 1); break } }
+        / answers again$/ { delete since[m]; next }
+        / out of order / { if (!(m in since)) { since[m] = $1; why[m] = $0 } }
+        END {
+          bad = 0
+          for (m in since) if (now - since[m] > 1800) {
+            printf "%s out of order for %d min, the fallback answers.\nFirst: %s\n", m, (now - since[m]) / 60, why[m]
+            bad = 1
+          }
+          exit bad
+        }'
+    '';
   };
 
   # The module restarts forever (startLimitIntervalSec = 0), so the unit is
