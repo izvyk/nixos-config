@@ -28,21 +28,19 @@
     # (13.12.2026) and did worse against Opus, see below. Tried before, in
     # December 2026: Muse on low, Hunyuan hy4-flash, Qwen 3.7 Flash and
     # Mistral Small 3.2 saved $1-3 a month and missed or added more than
-    # Muse on medium. The shadows judge every post too, only into the log,
-    # to compare (journalctl -u casting-filter | grep shadow).
+    # Muse on medium.
     settings.LLM_MODEL = "meta/muse-spark-1.3-contributor";
     # The application bot stays on Claude Haiku (ANTHROPIC_API_KEY): its
     # prompt was tuned on it.
     settings.APPLY_LLM_MODEL = "claude-haiku-5-5";
-    # Opus on medium as the judge (from 13.12.2026, ~$6/day of the Anthropic
-    # credits, Haiku on high a little more). Its first day: Muse on medium
-    # agreed with it on 387 posts of 400, Haiku on medium on 367 (extra
-    # maybes against a strict profile, a few misses). From 14.12 (~13:30,
-    # with the pay rule in the prompt the cascade will use), a day of
-    # Haiku and Muse on high and Sonnet on medium (~$3/day) against it, to
-    # choose the models for a cascade: cheap ones on every post, a stronger
-    # one deciding where they see a fit. Take Opus out after that.
-    settings.LLM_SHADOW_MODELS = "claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5@high meta/muse-spark-1.3-contributor@high";
+    # No shadow models (LLM_SHADOW_MODELS) any more. 13.-15.12.2026 Opus
+    # on medium judged every post (~$7/day). Against it over a day (578
+    # posts x profiles): Muse on medium agreed on 93%, Muse on high 94%,
+    # Sonnet on medium 90% (stricter: misses), Haiku on high 85% (extra
+    # maybes, and it read "busy" dates in a profile as free). A cascade
+    # (Muse, then Opus where Muse sees a fit) would cost ~$1.3/day for
+    # 98%, but only drops extra posts, never brings back a miss: not
+    # worth it. Muse on high as a shadow also doubled Haimaker's spend.
     # Asked when Muse is out of order: Haimaker's balance spent or the
     # gateway down (for an hour or ten minutes at a time, see the bot's
     # README). Silent; the bot's /status and the log say so.
