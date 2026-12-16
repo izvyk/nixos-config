@@ -42,11 +42,17 @@
     # (Muse, then Opus where Muse sees a fit) would cost ~$1.3/day for
     # 98%, but only drops extra posts, never brings back a miss: not
     # worth it. Muse on high as a shadow also doubled Haimaker's spend.
-    # Muse on max in the shadow for two days from the top-up of Haimaker
-    # (16.12.2026, ~$0.3/day): does it differ from medium where it
-    # matters, and how much slower is it (the log has each answer's time)?
-    # Take it out after that.
-    settings.LLM_SHADOW_MODELS = "meta/muse-spark-1.3-contributor@max";
+    # Muse on max in the shadow on 16.12.2026 (562 posts x profiles):
+    # agreed with medium on 95%, and of the 30 differences neither was
+    # right more often (max missed rules from a profile as often as it
+    # fixed medium's slips). Median 12 s against 9 s, 60% more output
+    # tokens. Medium stays.
+    # From 16.12.2026 ~18:10 Haimaker answers 404 for both Muse
+    # contributor models (1.3 and 1.2; the paid ones and ember work):
+    # Sonnet filters meanwhile (~$3/day), and the bot goes back to Muse by
+    # itself once it answers. Muse ember 1.1 ($0.07/$0.35 per 1M, ~$0.3/day)
+    # in the shadow for a day against Sonnet: a cheap stand-in if close.
+    settings.LLM_SHADOW_MODELS = "meta/muse-ember-1.1";
     # Asked when Muse is out of order: Haimaker's balance spent or the
     # gateway down (for an hour or ten minutes at a time, see the bot's
     # README). Silent for him; the bot's /status and the log say so, and
@@ -58,15 +64,12 @@
   };
 
   # A model out of order for over half an hour (Muse: Haimaker's budget
-  # spent, the gateway down; Sonnet: Anthropic's credits): its fallback
-  # answers for it, silently. This check fails then, so alert@
-  # (monitoring.nix) tells me, at most every 6 hours while it lasts. From
-  # the bot's log, per model: an episode starts with "<model> out of order
-  # (...): <fallback> answers for N min" and ends with "<model> answers
-  # again" or a restart of the bot (a deploy during an outage delays the
-  # alert by half an hour). A hold that runs out with nothing asked (a
-  # quiet night) logs nothing: the episode counts only until its last hold
-  # ran out, plus 5 minutes, and a line after that starts a new one.
+  # spent, the gateway or the model down; Sonnet: Anthropic's credits):
+  # its fallback answers for it, silently. This check fails then, so
+  # alert@ (monitoring.nix) tells me, at most every 6 hours while it
+  # lasts. From the bot's log, per model: see the comment in the script.
+  # A restart of the bot ends an episode (a deploy during an outage delays
+  # the alert by half an hour).
   systemd.services.casting-filter-llm-check = {
     description = "Casting filter's models answer";
     startAt = "*:0/15";
@@ -80,22 +83,32 @@
       journalctl -u casting-filter --since -2d -o short-unix -q --no-pager \
         --grep 'out of order|answers again|Started Casting filter bot' |
       awk -v now="$(date +%s)" '
-        /Started Casting filter bot/ { delete begun; delete held; next }
+        # Per model: an episode is from its first "out of order" line to "answers
+        # again" or a restart. A hold that runs out with nothing asked (no posts)
+        # logs nothing, so the episode is open until its last hold ran out (+5
+        # min), and a line within two holds and half an hour after the last one
+        # carries on the same episode. It alerts once open for half an hour, and
+        # keeps failing (alert@ repeats every 6 hours only) through quiet gaps of
+        # an episode that was long already.
+        /Started Casting filter bot/ { delete begun; next }
         { m = ""; for (i = 1; i <= NF; i++) if ($i == "casting_filter.llm:") { m = $(i + 1); break } }
         m == "" { next }
-        / answers again$/ { delete begun[m]; delete held[m]; next }
+        / answers again$/ { delete begun[m]; next }
         / out of order / {
-          # A hold that ran out with nothing asked logs nothing: a line after
-          # it starts a new episode.
-          if (!(m in begun) || $1 > held[m]) { begun[m] = $1; why[m] = $0 }
-          held[m] = $1 + 60 * (match($0, / answers for ([0-9]+) min/, h) ? h[1] : 60) + 300
+          hold = 60 * (match($0, / answers for ([0-9]+) min/, h) ? h[1] : 60)
+          if (!(m in begun) || $1 > keep[m]) { begun[m] = $1; why[m] = $0 }
+          open[m] = $1 + hold + 300
+          keep[m] = $1 + 2 * hold + 1800
         }
         END {
           bad = 0
-          for (m in begun) if (now <= held[m] && now - begun[m] > 1800) {
-            first = why[m]; sub(/^.*casting_filter\.llm: /, "", first)
-            printf "Out of order for %d min, since: %s\n", (now - begun[m]) / 60, first
-            bad = 1
+          for (m in begun) {
+            long = open[m] - begun[m] > 1800
+            if (now - begun[m] > 1800 && (now <= open[m] || (long && now <= keep[m]))) {
+              first = why[m]; sub(/^.*casting_filter\.llm: /, "", first)
+              printf "Out of order for %d min, since: %s\n", (now - begun[m]) / 60, first
+              bad = 1
+            }
           }
           exit bad
         }
