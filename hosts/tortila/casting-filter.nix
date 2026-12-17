@@ -76,13 +76,25 @@
   systemd.services.casting-filter-llm-check = {
     description = "Casting filter's models answer";
     startAt = "*:0/15";
-    path = [ pkgs.gawk ];
+    path = [ pkgs.gawk pkgs.gnugrep pkgs.coreutils ];
     serviceConfig = {
       Type = "oneshot";
       DynamicUser = true;
       SupplementaryGroups = [ "systemd-journal" ];
     };
     script = ''
+      bad=0
+      # Any failure the bot doesn't take for an outage (17.12.2026: Haimaker
+      # answered 400 for a model it dropped, and nothing was filtered for
+      # hours): posts fail and none is judged for half an hour.
+      recent=$(journalctl -u casting-filter --since -30min -o cat -q --no-pager)
+      failed=$(printf '%s\n' "$recent" | grep -cE ' failed \(|ERROR casting_filter: channel ' || true)
+      judged=$(printf '%s\n' "$recent" | grep -v ' shadow ' | grep -cE ' for [0-9]+: (yes|no|maybe) ' || true)
+      if [ "$failed" -ge 10 ] && [ "$judged" -eq 0 ]; then
+        echo "No verdicts for 30 min, $failed failures, the last:"
+        printf '%s\n' "$recent" | grep -E ' failed \(|ERROR casting_filter: channel ' | tail -1 | cut -c1-500
+        bad=1
+      fi
       journalctl -u casting-filter --since -2d -o short-unix -q --no-pager \
         --grep 'out of order|answers again|Started Casting filter bot' |
       awk -v now="$(date +%s)" '
@@ -115,7 +127,8 @@
           }
           exit bad
         }
-      '
+      ' || bad=1
+      exit $bad
     '';
   };
 
