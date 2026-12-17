@@ -7,7 +7,8 @@
 #
 # Setup is in the bot's README. Here the secrets live in
 # secrets/casting-filter-env.age: TG_API_ID, TG_API_HASH, BOT_TOKEN,
-# LLM_API_KEY (Haimaker), ANTHROPIC_API_KEY, OWNER_ID, ADMIN_IDS (who
+# LLM_API_KEY (Haimaker), ANTHROPIC_API_KEY, DECISION_API_KEY
+# (OpenRouter, for Gemini Decision 2), OWNER_ID, ADMIN_IDS (who
 # else may change the list of chats: me), and for the application bot
 # APPLY_BOT_TOKEN and APPLY_LLM_API_KEY (Haimaker, for its fallback). Only tortila's host key decrypts it: to change it, decrypt
 # there (doas age -d -i /etc/ssh/ssh_host_ed25519_key) and encrypt again
@@ -17,7 +18,6 @@
   imports = [ inputs.casting-filter.nixosModules.default ];
 
   age.secrets.casting-filter-env.file = ../../secrets/casting-filter-env.age;
-
   services.casting-filter = {
     enable = true;
     environmentFile = config.age.secrets.casting-filter-env.path;
@@ -55,7 +55,12 @@
     # Sonnet filters meanwhile (~$3/day), and the bot goes back to Muse by
     # itself once it answers. Muse ember 1.1 ($0.07/$0.35 per 1M, ~$0.3/day)
     # in the shadow for a day against Sonnet: a cheap stand-in if close.
-    settings.LLM_SHADOW_MODELS = "meta/muse-ember-1.1";
+    # Ember 16.-17.12.2026 against Sonnet (407 posts x profiles): 93% the
+    # same; it drops posts with no role or pay that Sonnet calls maybe.
+    # From 17.12.2026 Gemini Decision 2 (OpenRouter, $0.10 per 1M input,
+    # output free; DECISION_API_KEY) in the shadow too, to become the main
+    # model if close to Sonnet. Its odds are logged, to tune DECISION_NO.
+    settings.LLM_SHADOW_MODELS = "google/gemini-decision-2 meta/muse-ember-1.1";
     # Asked when Muse is out of order: Haimaker's balance spent or the
     # gateway down (for an hour or ten minutes at a time, see the bot's
     # README). Silent for him; the bot's /status and the log say so, and
