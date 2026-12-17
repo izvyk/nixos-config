@@ -29,7 +29,10 @@
     # December 2026: Muse on low, Hunyuan hy4-flash, Qwen 3.7 Flash and
     # Mistral Small 3.2 saved $1-3 a month and missed or added more than
     # Muse on medium.
-    settings.LLM_MODEL = "meta/muse-spark-1.3-contributor";
+    # From 17.12.2026 the contributor models are gone from Haimaker (400
+    # "not found"), and the bot took that for a bad request, not an
+    # outage: nothing was filtered from 16:08. Sonnet filters meanwhile.
+    settings.LLM_MODEL = "claude-sonnet-5-5";
     # The application bot on Claude Sonnet (ANTHROPIC_API_KEY, high effort):
     # a reply must be exact, and there are only a couple a day (~$0.05
     # each). Its prompt was tuned on Haiku, its fallback is Muse (its own
