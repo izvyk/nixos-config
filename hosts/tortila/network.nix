@@ -19,6 +19,7 @@ let
     "transmute"
     "hermes"
     "hermes-api"
+    "hermes-app"
     "artemon"
     "t3code"
     "herdr"
@@ -220,6 +221,9 @@ in
         (https "svc:transmute" "http://127.0.0.1:3313")
         (https "svc:hermes" "http://127.0.0.1:9119")
         (https "svc:hermes-api" "http://127.0.0.1:8642")
+        # Gateway Webapp: the browser workspace and what Hermes Mobile
+        # connects to (https://hermes-app.<tailnet>, no port).
+        (https "svc:hermes-app" "http://127.0.0.1:9120")
         # Not loopback: T3 Code lives in its own container (t3code.nix).
         (https "svc:t3code" "http://${config.containers.t3code.localAddress}:3773")
         # SSH into the herdr container (herdr.nix): herdr-core has no port of

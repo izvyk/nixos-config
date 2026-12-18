@@ -81,7 +81,15 @@ in
           }
           {
             "Hermes" = {
-              description = "Hermes Agent dashboard";
+              description = "Hermes Agent workspace";
+              href = svc "hermes-app";
+              icon = "sh-hermes-agent";
+              siteMonitor = local 9120;
+            };
+          }
+          {
+            "Hermes dashboard" = {
+              description = "Hermes Agent dashboard (legacy)";
               href = svc "hermes";
               icon = "sh-hermes-agent";
               siteMonitor = local 9119;
@@ -313,14 +321,19 @@ in
       hermes = {
         # Pinned to a stable release; upstream publishes moving `:stable`
         # too, but an explicit version keeps deploys reproducible.
-        image = "nousresearch/hermes-agent:v0.22.5";
+        image = "nousresearch/hermes-agent:v1.0.7";
         cmd = [
           "gateway"
           "run"
         ];
         ports = [
-          "127.0.0.1:9119:9119" # web dashboard
+          "127.0.0.1:9119:9119" # web dashboard (deprecated upstream)
           "127.0.0.1:8642:8642" # gateway API (the dashboard talks to this)
+          # Gateway Webapp, which Hermes Mobile connects to. Its settings and
+          # password sign-in live in the mutable /var/lib/hermes/config.yaml
+          # (webapp.*, dashboard.basic_auth, dashboard.trusted_proxies with the
+          # docker bridge gateway), set once by hand after the first deploy.
+          "127.0.0.1:9120:9120"
         ];
         volumes = [ "/var/lib/hermes:/opt/data" ];
         environment = {
