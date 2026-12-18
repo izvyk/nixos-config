@@ -31,8 +31,11 @@
     # Muse on medium.
     # From 17.12.2026 the contributor models are gone from Haimaker (400
     # "not found"), and the bot took that for a bad request, not an
-    # outage: nothing was filtered from 16:08. Sonnet filters meanwhile.
-    settings.LLM_MODEL = "claude-sonnet-5-5";
+    # outage: nothing was filtered from 16:08. Sonnet filtered meanwhile.
+    # From 18.12.2026 Muse ember 1.1 ($0.07/$0.35 per 1M, ~$0.3/day): in the
+    # shadow it agreed with Sonnet on 91-93%, and where they differed it was
+    # mostly ember that was right (a 50-minute show isn't a full shift).
+    settings.LLM_MODEL = "meta/muse-ember-1.1";
     # The application bot on Claude Sonnet (ANTHROPIC_API_KEY, high effort):
     # a reply must be exact, and there are only a couple a day (~$0.05
     # each). Its prompt was tuned on Haiku, its fallback is Muse (its own
@@ -60,7 +63,11 @@
     # From 17.12.2026 Gemini Decision 2 (OpenRouter, $0.10 per 1M input,
     # output free; DECISION_API_KEY) in the shadow too, to become the main
     # model if close to Sonnet. Its odds are logged, to tune DECISION_NO.
-    settings.LLM_SHADOW_MODELS = "google/gemini-decision-2 meta/muse-ember-1.1";
+    # Overnight (134 posts x profiles) it agreed with Sonnet on 87%, but let
+    # through junk (couriers, paid actor bases, roles past the profile's age
+    # and dates); no threshold fixed that. Where it said "no" at >= 0.9
+    # (77%), Sonnet never showed the post: maybe a cheap first sieve.
+    settings.LLM_SHADOW_MODELS = "google/gemini-decision-2";
     # Asked when Muse is out of order: Haimaker's balance spent or the
     # gateway down (for an hour or ten minutes at a time, see the bot's
     # README). Silent for him; the bot's /status and the log say so, and
