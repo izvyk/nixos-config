@@ -253,8 +253,16 @@ in
       # NOTE: advertising is not approval — a fresh host or service still
       # needs one-time Approve in the admin console (or autoApprovers in the
       # tailnet policy).
+      #
+      # `tailscale wait` first: when a switch restarts tailscaled (package
+      # update), partOf restarts this unit in the same second and `serve`
+      # fails with "unexpected state: NoState". The retry below heals it, but
+      # switch-to-configuration has already reported the unit as failed.
       script =
-        endpoints
+        ''
+          ${tailscale} wait --timeout=2min
+        ''
+        + endpoints
         + lib.concatMapStrings (name: ''
           ${tailscale} serve advertise svc:${name}
         '') serveNames;
