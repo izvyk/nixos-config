@@ -264,7 +264,7 @@ in
       # switch-to-configuration has already reported the unit as failed.
       script =
         ''
-          ${tailscale} wait --timeout=2min
+          ${tailscale} wait --timeout=2m
         ''
         + endpoints
         + lib.concatMapStrings (name: ''
