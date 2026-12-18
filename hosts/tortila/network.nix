@@ -17,7 +17,6 @@ let
     "stirling"
     "open-webui"
     "transmute"
-    "hermes"
     "hermes-api"
     "hermes-app"
     "artemon"
@@ -219,7 +218,6 @@ in
         (https "svc:open-webui" "http://127.0.0.1:${toString config.services.open-webui.port}")
         (https "svc:atuin" "http://127.0.0.1:${toString config.services.atuin.port}")
         (https "svc:transmute" "http://127.0.0.1:3313")
-        (https "svc:hermes" "http://127.0.0.1:9119")
         (https "svc:hermes-api" "http://127.0.0.1:8642")
         # Gateway Webapp: the browser workspace and what Hermes Mobile
         # connects to (https://hermes-app.<tailnet>, no port).

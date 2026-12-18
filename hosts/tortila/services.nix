@@ -88,14 +88,6 @@ in
             };
           }
           {
-            "Hermes dashboard" = {
-              description = "Hermes Agent dashboard (legacy)";
-              href = svc "hermes";
-              icon = "sh-hermes-agent";
-              siteMonitor = local 9119;
-            };
-          }
-          {
             "T3 Code" = {
               description = "Coding agents (sandboxed container)";
               href = svc "t3code";
@@ -327,8 +319,7 @@ in
           "run"
         ];
         ports = [
-          "127.0.0.1:9119:9119" # web dashboard (deprecated upstream)
-          "127.0.0.1:8642:8642" # gateway API (the dashboard talks to this)
+          "127.0.0.1:8642:8642" # OpenAI-compatible API server (svc:hermes-api)
           # Gateway Webapp, which Hermes Mobile connects to. Its settings and
           # password sign-in live in the mutable /var/lib/hermes/config.yaml
           # (webapp.*, dashboard.basic_auth, dashboard.trusted_proxies with the
@@ -336,10 +327,6 @@ in
           "127.0.0.1:9120:9120"
         ];
         volumes = [ "/var/lib/hermes:/opt/data" ];
-        environment = {
-          # HERMES_HOME in the image is /opt/data, seeded from the volume.
-          HERMES_DASHBOARD = "1";
-        };
         environmentFiles = [ config.age.secrets.hermes-env.path ];
       };
     };
