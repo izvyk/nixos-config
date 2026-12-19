@@ -25,7 +25,7 @@
     # The module's default is max: too dear for ~170 chats and two profiles,
     # and it makes a poll take minutes.
     settings.LLM_REASONING_EFFORT = "medium";
-    # Gemini Decision 2 through OpenRouter (DECISION_API_KEY; $0.10 per 1M
+    # Gemini Decision 2 ($0.10 per 1M
     # input, output free; ~4K tokens a check, ~$0.2/day; answers in 1-2 s).
     # It writes no text: nine questions per post and person, the verdict is
     # computed from the probabilities (the bot's decision.py). Designed and
@@ -39,6 +39,12 @@
     # Haiku 85%: it read "busy" dates as free); Muse ember 1.1 and Sonnet
     # filtered 17.-18.12.
     settings.LLM_MODEL = "google/gemini-decision-2";
+    # Since 19.12.2026 through Haimaker (the same model and answers as on
+    # OpenRouter, without its fee and VAT), with the gateway's key. Haimaker's
+    # budget counter overcounted decision calls on 18.12 (~$0.02 a call
+    # against ~$0.0004 billed): the key's budget is $10 to be safe.
+    settings.DECISION_BASE_URL = "https://api.haimaker.ai/v1";
+    settings.DECISION_PATH = "/systemone";
     # The application bot on Claude Sonnet (ANTHROPIC_API_KEY, high effort):
     # a reply must be exact, and there are only a couple a day (~$0.05
     # each). Its fallback is ember (its own APPLY_LLM_API_KEY).
