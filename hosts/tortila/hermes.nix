@@ -57,6 +57,7 @@ in
     })
     (mkBox {
       name = "hermes-i";
+      model = "opus";
       subnet = 4;
       limits = family;
     })
