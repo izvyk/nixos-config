@@ -84,7 +84,7 @@ in
               description = "Hermes Agent workspace";
               href = svc "hermes-app";
               icon = "sh-hermes-agent";
-              siteMonitor = local 9120;
+              siteMonitor = "http://${config.containers.hermes-phil.localAddress}:9120";
             };
           }
           {
@@ -320,10 +320,8 @@ in
         ];
         ports = [
           "127.0.0.1:8642:8642" # OpenAI-compatible API server (svc:hermes-api)
-          # Gateway Webapp, which Hermes Mobile connects to. Its settings and
-          # password sign-in live in the mutable /var/lib/hermes/config.yaml
-          # (webapp.*, dashboard.basic_auth, dashboard.trusted_proxies with the
-          # docker bridge gateway), set once by hand after the first deploy.
+          # Webapp of this old instance, until it moves into the boxes
+          # (hermes.nix). Nothing proxies to it any more.
           "127.0.0.1:9120:9120"
         ];
         volumes = [ "/var/lib/hermes:/opt/data" ];

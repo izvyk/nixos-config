@@ -1,8 +1,8 @@
 { inputs, pkgs }:
-# What the agent containers on this host (t3code.nix, herdr.nix) have in
-# common: the inside of the box and its resource limits. What makes each one a
-# sandbox (privateUsers, privateNetwork, sandbox.interfaces) is spelled out in
-# its own file.
+# What the agent containers on this host (t3code.nix, herdr.nix,
+# hermes-box.nix) have in common: the inside of the box and its resource
+# limits. What makes each one a sandbox (privateUsers, privateNetwork,
+# sandbox.interfaces) is spelled out in its own file.
 let
   # `nixpkgs` for agents' nix shell / nix-shell -p, pinned to this flake's
   # unstable input: nothing to download or evaluate from scratch.

@@ -219,9 +219,9 @@ in
         (https "svc:atuin" "http://127.0.0.1:${toString config.services.atuin.port}")
         (https "svc:transmute" "http://127.0.0.1:3313")
         (https "svc:hermes-api" "http://127.0.0.1:8642")
-        # Gateway Webapp: the browser workspace and what Hermes Mobile
-        # connects to (https://hermes-app.<tailnet>, no port).
-        (https "svc:hermes-app" "http://127.0.0.1:9120")
+        # Philipp's Hermes box (hermes.nix): Webapp and Hermes Mobile
+        # (https://hermes-app.<tailnet>, no port).
+        (https "svc:hermes-app" "http://${config.containers.hermes-phil.localAddress}:9120")
         # Not loopback: T3 Code lives in its own container (t3code.nix).
         (https "svc:t3code" "http://${config.containers.t3code.localAddress}:3773")
         # SSH into the herdr container (herdr.nix): herdr-core has no port of

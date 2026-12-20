@@ -44,6 +44,15 @@
       url = "github:izvyk/godbus-monitor";
       flake = false;
     };
+
+    # tortila: the Hermes Agent boxes (hosts/tortila/hermes.nix).
+    # Upstream's NixOS module; pinned to a release tag. Its own nixpkgs: the
+    # package is built and tested against it. home-manager is only for its
+    # checks.
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent/v1.0.7";
+      inputs.home-manager.follows = "home-manager";
+    };
   };
 
   outputs =

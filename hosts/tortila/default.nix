@@ -30,6 +30,7 @@ in
     ./sandbox-net.nix
     ./t3code.nix
     ./herdr.nix
+    ./hermes.nix
     ./minilab.nix
     ./casting-filter.nix
     ./monitoring.nix
