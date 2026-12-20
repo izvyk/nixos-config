@@ -96,63 +96,84 @@ in
       };
     };
 
-    config = {
-      imports = [
-        box.guest
-        inputs.hermes-agent.nixosModules.default
-      ];
+    config =
+      { config, ... }:
+      {
+        imports = [
+          box.guest
+          inputs.hermes-agent.nixosModules.default
+        ];
 
-      system.stateVersion = "26.11";
+        system.stateVersion = "26.11";
 
-      services.hermes-agent = {
-        enable = true;
-        # The hermes CLI in machinectl shells (as hermes, not root).
-        addToSystemPackages = true;
+        services.hermes-agent = {
+          enable = true;
+          # The hermes CLI in machinectl shells (as hermes, not root).
+          addToSystemPackages = true;
 
-        # Deep-merged into config.yaml on every activation: these keys win.
-        settings = {
-          model = {
-            provider = "claude-subscription-directsdk-experimental";
-            default = model;
+          # Deep-merged into config.yaml on every activation: these keys win.
+          settings = {
+            model = {
+              provider = "claude-subscription-directsdk-experimental";
+              default = model;
+            };
+            # Never let the built-in Anthropic provider borrow Claude Code's
+            # login (~/.claude/.credentials.json) and call the API with it:
+            # Anthropic's terms don't allow a subscription in third-party
+            # apps. Hermes turns this off by itself while the subscription
+            # plugin is loaded; when the plugin failed to load, it didn't.
+            auth.adopt_external_logins = false;
+          }
+          // lib.optionalAttrs (publicUrl != null) {
+            # Behind the TLS terminator on the host, which connects from the
+            # host end of the veth: the only way in (sandbox-net.nix).
+            webapp = {
+              enabled = true;
+              host = localAddress;
+              port = 9120;
+              public_url = publicUrl;
+            };
+            dashboard.trusted_proxies = [ hostAddress ];
           };
-        }
-        // lib.optionalAttrs (publicUrl != null) {
-          # Behind the TLS terminator on the host, which connects from the
-          # host end of the veth: the only way in (sandbox-net.nix).
-          webapp = {
-            enabled = true;
-            host = localAddress;
-            port = 9120;
-            public_url = publicUrl;
-          };
-          dashboard.trusted_proxies = [ hostAddress ];
+
+          # From agenix through the bind mount (see the top); never in the store.
+          environmentFiles = lib.optional hasSecret "/run/secrets/env";
+          # Not secret; written to $HERMES_HOME/.env.
+          environment.NIX_PATH = lib.concatStringsSep ":" box.nixPath;
+
+          # On the agent's PATH, on top of what the module brings. claude: the
+          # subscription provider drives Claude Code.
+          extraPackages = with pkgs; [
+            nix
+            git
+            gh
+            openssh
+            unstable.claude-code
+            jq
+            ripgrep
+            ffmpeg
+          ];
         };
 
-        extraPlugins = [ claudeSubscription ];
+        # Same fixed GID 62 in the box as on the host (hostJournal).
+        #   journalctl -D /var/log/host-journal -u <unit>
+        users.users.hermes.extraGroups = lib.mkIf hostJournal [ "systemd-journal" ];
 
-        # From agenix through the bind mount (see the top); never in the store.
-        environmentFiles = lib.optional hasSecret "/run/secrets/env";
-        # Not secret; written to $HERMES_HOME/.env.
-        environment.NIX_PATH = lib.concatStringsSep ":" box.nixPath;
-
-        # On the agent's PATH, on top of what the module brings. claude: the
-        # subscription provider drives Claude Code.
-        extraPackages = with pkgs; [
-          nix
-          git
-          gh
-          openssh
-          unstable.claude-code
-          jq
-          ripgrep
-          ffmpeg
-        ];
+        # A writable copy instead of extraPlugins' symlink into the store: Hermes
+        # snapshots a provider plugin with copytree, which keeps the store's
+        # read-only modes, then can't rename that copy into place (EACCES), and
+        # the provider never registers. Back to extraPlugins once
+        # NousResearch/hermes-agent#158800 is fixed (PR #160409).
+        system.activationScripts.hermes-claude-subscription =
+          let
+            dir = "${config.services.hermes-agent.stateDir}/.hermes/plugins/claude-subscription-directsdk";
+          in
+          lib.stringAfter [ "hermes-agent-setup" ] ''
+            rm -rf ${dir}
+            cp -rT --no-preserve=mode ${claudeSubscription} ${dir}
+            chown -R hermes:hermes ${dir}
+          '';
       };
-
-      # Same fixed GID 62 in the box as on the host (hostJournal).
-      #   journalctl -D /var/log/host-journal -u <unit>
-      users.users.hermes.extraGroups = lib.mkIf hostJournal [ "systemd-journal" ];
-    };
   };
 
   # A copy, not agenix's usual symlink into its generation directory: the box
