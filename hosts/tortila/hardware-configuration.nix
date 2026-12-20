@@ -79,6 +79,20 @@
     ];
   };
 
+  # Top level of the pool, for btrbk's local snapshots (datasync.nix).
+  fileSystems."/.btrfs-fsroot" = {
+    device = "/dev/mapper/cryptroot";
+    fsType = "btrfs";
+    options = [
+      "subvolid=5"
+      "noatime"
+      "discard=async"
+      "nosuid"
+      "nodev"
+      "noexec"
+    ];
+  };
+
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/7DB2-E31E";
     fsType = "vfat";

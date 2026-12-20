@@ -49,6 +49,31 @@ in
     };
   };
 
+  # Local snapshots for undoing mistakes (a bad migration after a deploy, a
+  # deleted file). Same disk, so no backup. Hourly, kept 24 hours, then one
+  # per day for a week. @ holds /var/lib. Nested subvolumes are not part of
+  # its snapshot: Docker's image subvolumes and the empty machines/portables
+  # are skipped on purpose. Keep service state in plain directories, or it
+  # is left out.
+  # Restore a file: cp -a /.btrfs-fsroot/@snapshots/@.<stamp>/var/lib/... ...
+  services.btrbk.instances.snapshots = {
+    onCalendar = "hourly";
+    settings = {
+      snapshot_preserve_min = "latest";
+      snapshot_preserve = "24h 7d";
+      volume."/.btrfs-fsroot" = {
+        snapshot_dir = "@snapshots";
+        subvolume = {
+          "@" = { };
+          "@home" = { };
+        };
+      };
+    };
+  };
+
+  # Old snapshots keep files whose permissions were later tightened.
+  systemd.tmpfiles.rules = [ "v /.btrfs-fsroot/@snapshots 0700 root root -" ];
+
   services.btrbk = {
     extraPackages = [ pkgs.mbuffer ];
     sshAccess = [
