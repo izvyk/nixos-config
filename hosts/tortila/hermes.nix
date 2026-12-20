@@ -34,6 +34,8 @@
 #            (never in a webBoxes box: a second sign-in next to Google)
 #          TELEGRAM_BOT_TOKEN=<a bot of this box's own: one bot, one gateway>
 #          TELEGRAM_ALLOWED_USERS=<telegram id>
+#        agenix -e secrets/<box>-home.age
+#          TELEGRAM_HOME_CHANNEL=<the owner's telegram id>
 #   2. As root on tortila: machinectl shell hermes@<box>, then
 #        claude auth login
 # For hermes-phil also, as hermes: ssh-keygen -t ed25519 (→ deploy key with

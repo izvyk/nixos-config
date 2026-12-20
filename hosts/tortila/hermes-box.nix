@@ -25,12 +25,13 @@
 # provider are set here, and the Webapp password comes from the env secret.
 #
 # Secrets (bot tokens, the Webapp password, API keys) come from agenix:
-# secrets/<name>-env.age, an env file. agenix decrypts it as a copy into
-# /run/hermes-secrets/<name>/, owned by the box's root; that directory is
-# bind-mounted read-only into the box, and upstream's activation merges the
-# file into $HERMES_HOME/.env. A changed .age restarts the box, which runs that
-# activation again. Without the .age file (or with one not added to git) the
-# box starts with no secrets: no bot, no Webapp sign-in.
+# secrets/<name>-env.age (and <name>-home.age, see secretFiles), env files.
+# agenix decrypts each as a copy into /run/hermes-secrets/<name>/, owned by
+# the box's root; that directory is bind-mounted read-only into the box, and
+# upstream's activation merges the files into $HERMES_HOME/.env. A changed
+# .age restarts the box, which runs that activation again. Without the .age
+# files (or with ones not added to git) the box starts with no secrets: no
+# bot, no Webapp sign-in.
 #
 # For that owner to be known, the box's UID range is fixed instead of
 # privateUsers = "pick": box root is host UID uidBase. The bases sit above the
@@ -51,9 +52,6 @@
   # The host's journal read-only at /var/log/host-journal: every log line of
   # the host and its Docker containers.
   hostJournal ? false,
-  # The owner's Telegram user ID: where "telegram" deliveries (cron results,
-  # "send it to me") go. Not secret; the allowlist itself is in the env secret.
-  telegramHome ? null,
   # serviceConfig for container@<name>, merged over the shared limits.
   limits ? { },
 }:
@@ -62,8 +60,14 @@ let
   localAddress = "10.233.${toString subnet}.2";
 
   uidBase = 1879048192 + subnet * 65536; # 0x70000000 + subnet * 0x10000
-  secretFile = ../../secrets + "/${name}-env.age";
-  hasSecret = builtins.pathExists secretFile;
+  # The box's env files that exist (see the top): env, and home with
+  # TELEGRAM_HOME_CHANNEL, the owner's Telegram ID, where "telegram"
+  # deliveries (cron results, "send it to me") go. Apart from env so it can be
+  # written without env's other values; neither is in the public repo.
+  secretFiles = lib.filterAttrs (_: builtins.pathExists) (
+    lib.genAttrs [ "env" "home" ] (kind: ../../secrets + "/${name}-${kind}.age")
+  );
+  hasSecret = secretFiles != { };
   secretDir = "/run/hermes-secrets/${name}";
 
   box = import ./agent-box.nix { inherit inputs pkgs; };
@@ -144,12 +148,9 @@ in
           };
 
           # From agenix through the bind mount (see the top); never in the store.
-          environmentFiles = lib.optional hasSecret "/run/secrets/env";
+          environmentFiles = map (kind: "/run/secrets/${kind}") (lib.attrNames secretFiles);
           # Not secret; written to $HERMES_HOME/.env.
-          environment = {
-            NIX_PATH = lib.concatStringsSep ":" box.nixPath;
-          }
-          // lib.optionalAttrs (telegramHome != null) { TELEGRAM_HOME_CHANNEL = telegramHome; };
+          environment.NIX_PATH = lib.concatStringsSep ":" box.nixPath;
 
           # On the agent's PATH, on top of what the module brings. claude: the
           # subscription provider drives Claude Code.
@@ -191,21 +192,22 @@ in
   # A copy, not agenix's usual symlink into its generation directory: the box
   # sees the directory through a bind mount, which wouldn't follow a symlink
   # out of it, and keeps seeing the new file after a redeploy.
-  age.secrets = lib.optionalAttrs hasSecret {
-    "${name}-env" = {
-      file = secretFile;
-      path = "${secretDir}/env";
+  age.secrets = lib.mapAttrs' (
+    kind: file:
+    lib.nameValuePair "${name}-${kind}" {
+      inherit file;
+      path = "${secretDir}/${kind}";
       symlink = false;
       owner = toString uidBase;
       group = toString uidBase;
       mode = "0400";
-    };
-  };
+    }
+  ) secretFiles;
 
   systemd.services."container@${name}" = {
     serviceConfig = box.limits // limits;
     preStart = lib.mkAfter box.rootGuard;
-    restartTriggers = lib.optional hasSecret secretFile;
+    restartTriggers = lib.attrValues secretFiles;
   };
 
   sandbox.interfaces = [ "ve-${name}" ];
