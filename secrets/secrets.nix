@@ -26,4 +26,6 @@ in
   "hermes-i-env.age".publicKeys = [ serverRoot ];
   "hermes-a-env.age".publicKeys = [ serverRoot ];
   "hermes-l-env.age".publicKeys = [ serverRoot ];
+  # Who lands in which box at hermes.netak.li (hosts/tortila/hermes-web.nix).
+  "hermes-web-users.age".publicKeys = [ serverRoot ];
 }
