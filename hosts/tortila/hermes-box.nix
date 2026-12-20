@@ -51,6 +51,9 @@
   # The host's journal read-only at /var/log/host-journal: every log line of
   # the host and its Docker containers.
   hostJournal ? false,
+  # The owner's Telegram user ID: where "telegram" deliveries (cron results,
+  # "send it to me") go. Not secret; the allowlist itself is in the env secret.
+  telegramHome ? null,
   # serviceConfig for container@<name>, merged over the shared limits.
   limits ? { },
 }:
@@ -143,7 +146,10 @@ in
           # From agenix through the bind mount (see the top); never in the store.
           environmentFiles = lib.optional hasSecret "/run/secrets/env";
           # Not secret; written to $HERMES_HOME/.env.
-          environment.NIX_PATH = lib.concatStringsSep ":" box.nixPath;
+          environment = {
+            NIX_PATH = lib.concatStringsSep ":" box.nixPath;
+          }
+          // lib.optionalAttrs (telegramHome != null) { TELEGRAM_HOME_CHANNEL = telegramHome; };
 
           # On the agent's PATH, on top of what the module brings. claude: the
           # subscription provider drives Claude Code.

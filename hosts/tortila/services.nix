@@ -311,6 +311,10 @@ in
       };
 
       hermes = {
+        # Retired: everyone moved to their own Hermes box (hermes.nix). Kept,
+        # with its data in /var/lib/hermes, until the move is confirmed; it
+        # must not start again, or it polls the same Telegram bot as hermes-i.
+        autoStart = false;
         # Pinned to a stable release; upstream publishes moving `:stable`
         # too, but an explicit version keeps deploys reproducible.
         image = "nousresearch/hermes-agent:v1.0.7";
