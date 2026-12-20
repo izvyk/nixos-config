@@ -7,18 +7,18 @@
 # box: a function that returns the host-side module for it. Instances are in
 # hermes.nix.
 #
-# The box is built like T3 Code's (t3code.nix): own root FS, own user
-# namespace (box root is not host root), own network namespace with
-# public-internet-only egress (sandbox-net.nix), capped resources. On top, as
-# in herdr.nix, the whole container runs with no-new-privileges: Hermes' cron
-# jobs run in the agent user's own systemd session, outside the hardened
-# unit, so setuid bits must not work anywhere in the box. One box per person:
-# Hermes' sign-in admits one owner and every agent under one OS user can read
-# the others' files, so people only stay apart in separate boxes.
+# The box is the boundary, built like T3 Code's (t3code.nix): own root FS, own
+# user namespace (box root is not host root), own network namespace with
+# public-internet-only egress (sandbox-net.nix), capped resources. As in
+# herdr.nix, the whole container runs with no-new-privileges: the agent can
+# leave any unit through its own systemd session (Hermes' cron does), so
+# setuid bits must not work anywhere in the box. One box per person: Hermes'
+# sign-in admits one owner and every agent under one OS user can read the
+# others' files, so people only stay apart in separate boxes.
 #
-# Inside, Hermes runs as upstream's NixOS module in native mode, with t3code's
-# extra unit hardening layered over upstream's. Its terminal is the box: nix
-# shell / nix-shell through the host's daemon, like the other boxes.
+# Inside, Hermes runs as upstream's NixOS module in native mode. Its terminal
+# is the box: nix shell / nix-shell through the host's daemon, like the other
+# boxes. What an agent builds lands in the shared, world-readable store.
 #
 # The module runs Hermes in managed mode: `hermes setup`, `hermes config set`
 # and `hermes webapp password` refuse to write config.yaml. So the model and
@@ -29,8 +29,8 @@
 # /run/hermes-secrets/<name>/, owned by the box's root; that directory is
 # bind-mounted read-only into the box, and upstream's activation merges the
 # file into $HERMES_HOME/.env. A changed .age restarts the box, which runs that
-# activation again. Without the .age file the box starts with no secrets: no
-# bot, no Webapp sign-in.
+# activation again. Without the .age file (or with one not added to git) the
+# box starts with no secrets: no bot, no Webapp sign-in.
 #
 # For that owner to be known, the box's UID range is fixed instead of
 # privateUsers = "pick": box root is host UID uidBase. The bases sit above the
@@ -44,12 +44,12 @@
   name,
   # 10.233.<subnet>.1 is the host end of the veth, .2 the box.
   subnet,
-  # Address the Webapp's sign-in builds its callback on; null: none yet.
+  # URL the host's TLS terminator serves the Webapp at; null: no Webapp.
   publicUrl ? null,
   # Claude Code model alias for the subscription provider.
   model ? "sonnet",
-  # Mount the host's journal read-only into the box. It sees every log line
-  # of the host.
+  # The host's journal read-only at /var/log/host-journal: every log line of
+  # the host and its Docker containers.
   hostJournal ? false,
   # serviceConfig for container@<name>, merged over the shared limits.
   limits ? { },
@@ -57,8 +57,6 @@
 let
   hostAddress = "10.233.${toString subnet}.1";
   localAddress = "10.233.${toString subnet}.2";
-  stateDir = "/var/lib/hermes"; # upstream's default
-  hermesHome = "${stateDir}/.hermes";
 
   uidBase = 1879048192 + subnet * 65536; # 0x70000000 + subnet * 0x10000
   secretFile = ../../secrets + "/${name}-env.age";
@@ -66,7 +64,6 @@ let
   secretDir = "/run/hermes-secrets/${name}";
 
   box = import ./agent-box.nix { inherit inputs pkgs; };
-  upstream = import "${inputs.hermes-agent}/nix/moduleCommon.nix" { inherit lib; };
 
   # Runs the provider on a Claude Pro/Max subscription through the unmodified
   # Claude Code CLI (official plugin, pinned to the catalog's reviewed rev).
@@ -80,24 +77,6 @@ let
       }
     }/claude-subscription-directsdk $out
   '';
-
-  # Upstream's activation runs as root and chowns, chmods and writes paths the
-  # agent user can replace (stateDir is the agent's). A symlink there would
-  # turn that into root writing wherever it points. Remove any before upstream
-  # runs. Only closes the gap at boot: during a deploy the agent keeps running
-  # and could race it, which leaves root in the box, still inside its user
-  # namespace and network rules.
-  agentWritable = [
-    hermesHome
-    "${stateDir}/home"
-    "${stateDir}/workspace"
-    "${stateDir}/secrets.env"
-    "${hermesHome}/.env"
-    "${hermesHome}/.managed"
-    "${hermesHome}/config.yaml"
-    "${hermesHome}/auth.json"
-  ]
-  ++ map (d: "${hermesHome}/${d}") upstream.stateSubdirs;
 in
 {
   containers.${name} = {
@@ -127,7 +106,7 @@ in
 
       services.hermes-agent = {
         enable = true;
-        # `hermes` in a login shell talks to the service's HERMES_HOME.
+        # The hermes CLI in machinectl shells (as hermes, not root).
         addToSystemPackages = true;
 
         # Deep-merged into config.yaml on every activation: these keys win.
@@ -136,26 +115,23 @@ in
             provider = "claude-subscription-directsdk-experimental";
             default = model;
           };
+        }
+        // lib.optionalAttrs (publicUrl != null) {
+          # Behind the TLS terminator on the host, which connects from the
+          # host end of the veth: the only way in (sandbox-net.nix).
           webapp = {
             enabled = true;
-            # The box's own address (plus Hermes' loopback companion): the
-            # box has no other interface anyone could reach.
             host = localAddress;
             port = 9120;
-          }
-          // lib.optionalAttrs (publicUrl != null) { public_url = publicUrl; };
-          # The TLS terminator (Tailscale Serve, cloudflared) runs on the host
-          # and connects from the host end of the veth.
+            public_url = publicUrl;
+          };
           dashboard.trusted_proxies = [ hostAddress ];
-          terminal.backend = "local";
         };
 
         extraPlugins = [ claudeSubscription ];
 
         # From agenix through the bind mount (see the top); never in the store.
-        # secrets.env: the hand-written file of the first setup, until each box
-        # has its .age. A missing file is only a warning.
-        environmentFiles = [ "${stateDir}/secrets.env" ] ++ lib.optional hasSecret "/run/secrets/env";
+        environmentFiles = lib.optional hasSecret "/run/secrets/env";
         # Not secret; written to $HERMES_HOME/.env.
         environment.NIX_PATH = lib.concatStringsSep ":" box.nixPath;
 
@@ -173,42 +149,7 @@ in
         ];
       };
 
-      # t3code's second layer over upstream's NoNewPrivileges, ProtectSystem
-      # and PrivateTmp. Chrome's sandbox (Hermes' browser tool) needs user/pid/
-      # net namespaces and chroot; the JITs rule out MemoryDenyWriteExecute.
-      systemd.services.hermes-agent.serviceConfig = {
-        PrivateDevices = true;
-        ProtectKernelLogs = true;
-        LockPersonality = true;
-        RestrictNamespaces = "user pid net";
-        RestrictAddressFamilies = [
-          "AF_UNIX"
-          "AF_INET"
-          "AF_INET6"
-          "AF_NETLINK"
-        ];
-        SystemCallArchitectures = "native";
-        SystemCallFilter = [
-          "@system-service"
-          "chroot"
-        ];
-        # Fail odd syscalls of arbitrary dev tooling instead of killing it.
-        SystemCallErrorNumber = "EPERM";
-      };
-
-      system.activationScripts.hermes-agent-symlink-guard = ''
-        for p in ${lib.escapeShellArgs agentWritable}; do
-          if [ -L "$p" ]; then
-            echo "hermes: removing symlink $p before setup runs as root" >&2
-            rm -f "$p"
-          fi
-        done
-      '';
-      system.activationScripts.hermes-agent-setup.deps = [ "hermes-agent-symlink-guard" ];
-
-      # The host's journal, read-only (hostJournal, see extraFlags). Its
-      # files are root:systemd-journal 0640; the idmap mount shows them as the
-      # box's root and systemd-journal, which has the same fixed GID in both.
+      # Same fixed GID 62 in the box as on the host (hostJournal).
       #   journalctl -D /var/log/host-journal -u <unit>
       users.users.hermes.extraGroups = lib.mkIf hostJournal [ "systemd-journal" ];
     };
@@ -232,9 +173,6 @@ in
     serviceConfig = box.limits // limits;
     preStart = lib.mkAfter box.rootGuard;
     restartTriggers = lib.optional hasSecret secretFile;
-    # agenix-chown.service exists only with sysusers or userborn: agenix then
-    # chowns in a unit, which a restart during a switch could otherwise race.
-    after = [ "agenix-chown.service" ];
   };
 
   sandbox.interfaces = [ "ve-${name}" ];

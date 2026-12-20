@@ -19,14 +19,15 @@
 # All run on Philipp's Claude subscription for now, for his own tests:
 # Anthropic's terms allow it for its owner in Claude Code, not on behalf of
 # others. The family boxes move to an API key with a spend limit before
-# anyone but Philipp uses them.
+# anyone but Philipp uses them, and their Claude login goes: the agent can
+# read it, and it takes orders from Telegram and from any web page it reads.
 #
 # One-time setup of a box:
 #   1. Its secrets, an env file encrypted for tortila (secrets/secrets.nix),
 #      committed like any other secret; the deploy restarts the box with it:
 #        agenix -e secrets/<box>-env.age
-#          HERMES_DASHBOARD_BASIC_AUTH_USERNAME=<name>
-#          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=<password>
+#          HERMES_DASHBOARD_BASIC_AUTH_USERNAME=<name>          # boxes with a
+#          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=<password>      # Webapp only
 #          HERMES_DASHBOARD_BASIC_AUTH_SECRET=<openssl rand -base64 32>
 #          TELEGRAM_BOT_TOKEN=<a bot of this box's own: one bot, one gateway>
 #          TELEGRAM_ALLOWED_USERS=<telegram id>

@@ -320,9 +320,6 @@ in
         ];
         ports = [
           "127.0.0.1:8642:8642" # OpenAI-compatible API server (svc:hermes-api)
-          # Webapp of this old instance, until it moves into the boxes
-          # (hermes.nix). Nothing proxies to it any more.
-          "127.0.0.1:9120:9120"
         ];
         volumes = [ "/var/lib/hermes:/opt/data" ];
         environmentFiles = [ config.age.secrets.hermes-env.path ];

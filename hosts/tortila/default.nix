@@ -42,6 +42,11 @@ in
 
   nixpkgs.config.allowUnfree = true;
 
+  # The roots of the agent boxes and NixOS containers. With idmap their files
+  # sit on disk with the box's own UIDs, so a setuid file box root makes is a
+  # setuid-root file for anyone on the host who can reach it. Root only.
+  systemd.tmpfiles.rules = [ "d /var/lib/nixos-containers 0700 root root -" ];
+
   nix = {
     gc = {
       automatic = true;
