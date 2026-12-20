@@ -21,18 +21,17 @@
 # others. The family boxes move to an API key with a spend limit before
 # anyone but Philipp uses them.
 #
-# One-time setup of a box, as root on tortila:
-#   machinectl shell hermes@<box>
-#     claude auth login
-#   machinectl shell root@<box>
-#     install -m 0600 /dev/stdin /var/lib/hermes/secrets.env <<'EOF'
-#     HERMES_DASHBOARD_BASIC_AUTH_USERNAME=<name>
-#     HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=<password>
-#     HERMES_DASHBOARD_BASIC_AUTH_SECRET=<openssl rand -base64 32>
-#     TELEGRAM_BOT_TOKEN=<a bot of this box's own: one bot, one gateway>
-#     TELEGRAM_ALLOWED_USERS=<telegram id>
-#     EOF
-#   systemctl restart container@<box>    # activation rebuilds .env from it
+# One-time setup of a box:
+#   1. Its secrets, an env file encrypted for tortila (secrets/secrets.nix),
+#      committed like any other secret; the deploy restarts the box with it:
+#        agenix -e secrets/<box>-env.age
+#          HERMES_DASHBOARD_BASIC_AUTH_USERNAME=<name>
+#          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=<password>
+#          HERMES_DASHBOARD_BASIC_AUTH_SECRET=<openssl rand -base64 32>
+#          TELEGRAM_BOT_TOKEN=<a bot of this box's own: one bot, one gateway>
+#          TELEGRAM_ALLOWED_USERS=<telegram id>
+#   2. As root on tortila: machinectl shell hermes@<box>, then
+#        claude auth login
 # For hermes-phil also, as hermes: ssh-keygen -t ed25519 (→ deploy key with
 # write access on GitHub; protect master there) and
 #   git clone git@github.com:izvyk/nixos-config.git ~/workspace/nixos-config

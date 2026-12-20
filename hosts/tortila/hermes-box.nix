@@ -22,12 +22,24 @@
 #
 # The module runs Hermes in managed mode: `hermes setup`, `hermes config set`
 # and `hermes webapp password` refuse to write config.yaml. So the model and
-# provider are set here, and the Webapp password comes from secrets.env.
+# provider are set here, and the Webapp password comes from the env secret.
 #
-# Secrets (bot tokens, the Webapp password, API keys) live only in the box, in
-# /var/lib/hermes/secrets.env, written once by hand (see hermes.nix). Upstream's
-# activation rebuilds $HERMES_HOME/.env from it, so a change needs the box's
-# activation to run again: restart the container, not just the unit.
+# Secrets (bot tokens, the Webapp password, API keys) come from agenix:
+# secrets/<name>-env.age, an env file. agenix decrypts it as a copy into
+# /run/hermes-secrets/<name>/, owned by the box's root; that directory is
+# bind-mounted read-only into the box, and upstream's activation merges the
+# file into $HERMES_HOME/.env. A changed .age restarts the box, which runs that
+# activation again. Without the .age file the box starts with no secrets: no
+# bot, no Webapp sign-in.
+#
+# For that owner to be known, the box's UID range is fixed instead of
+# privateUsers = "pick": box root is host UID uidBase. The bases sit above the
+# range nspawn picks from (UIDs 0x00080000-0x6FFFFFFF), so they can't collide
+# with the other boxes. pick implies --private-users-ownership=auto, a fixed
+# base implies off; so map is set explicitly: box files on disk keep their own
+# UIDs (0..65535) and nspawn maps them with idmap, as it did under pick. No
+# chown, and a start fails loudly where idmap is unavailable instead of
+# silently chowning the tree.
 {
   name,
   # 10.233.<subnet>.1 is the host end of the veth, .2 the box.
@@ -48,6 +60,11 @@ let
   journalPort = 19532;
   stateDir = "/var/lib/hermes"; # upstream's default
   hermesHome = "${stateDir}/.hermes";
+
+  uidBase = 1879048192 + subnet * 65536; # 0x70000000 + subnet * 0x10000
+  secretFile = ../../secrets + "/${name}-env.age";
+  hasSecret = builtins.pathExists secretFile;
+  secretDir = "/run/hermes-secrets/${name}";
 
   box = import ./agent-box.nix { inherit inputs pkgs; };
   upstream = import "${inputs.hermes-agent}/nix/moduleCommon.nix" { inherit lib; };
@@ -86,10 +103,19 @@ in
 {
   containers.${name} = {
     autoStart = true;
-    privateUsers = "pick";
+    privateUsers = uidBase;
     privateNetwork = true;
     inherit hostAddress localAddress;
-    extraFlags = [ "--no-new-privileges=yes" ];
+    extraFlags = [
+      "--no-new-privileges=yes"
+      "--private-users-ownership=map"
+    ];
+    bindMounts = lib.optionalAttrs hasSecret {
+      "/run/secrets" = {
+        hostPath = secretDir;
+        isReadOnly = true;
+      };
+    };
 
     config = {
       imports = [
@@ -126,8 +152,10 @@ in
 
         extraPlugins = [ claudeSubscription ];
 
-        # Written by hand, never in the store (see the top).
-        environmentFiles = [ "${stateDir}/secrets.env" ];
+        # From agenix through the bind mount (see the top); never in the store.
+        # secrets.env: the hand-written file of the first setup, until each box
+        # has its .age. A missing file is only a warning.
+        environmentFiles = [ "${stateDir}/secrets.env" ] ++ lib.optional hasSecret "/run/secrets/env";
         # Not secret; written to $HERMES_HOME/.env.
         environment.NIX_PATH = lib.concatStringsSep ":" box.nixPath;
 
@@ -198,9 +226,27 @@ in
     settings.Upload.URL = "http://${localAddress}:${toString journalPort}";
   };
 
+  # A copy, not agenix's usual symlink into its generation directory: the box
+  # sees the directory through a bind mount, which wouldn't follow a symlink
+  # out of it, and keeps seeing the new file after a redeploy.
+  age.secrets = lib.optionalAttrs hasSecret {
+    "${name}-env" = {
+      file = secretFile;
+      path = "${secretDir}/env";
+      symlink = false;
+      owner = toString uidBase;
+      group = toString uidBase;
+      mode = "0400";
+    };
+  };
+
   systemd.services."container@${name}" = {
     serviceConfig = box.limits // limits;
     preStart = lib.mkAfter box.rootGuard;
+    restartTriggers = lib.optional hasSecret secretFile;
+    # agenix-chown.service exists only with sysusers or userborn: agenix then
+    # chowns in a unit, which a restart during a switch could otherwise race.
+    after = [ "agenix-chown.service" ];
   };
 
   sandbox.interfaces = [ "ve-${name}" ];

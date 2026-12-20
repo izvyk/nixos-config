@@ -21,4 +21,9 @@ in
   "backup-luks.age".publicKeys = [ serverRoot ];
   "casting-filter-env.age".publicKeys = [ serverRoot ];
   "tortila-alerts-env.age".publicKeys = [ serverRoot ];
+  # Hermes boxes (hosts/tortila/hermes-box.nix): one env file each.
+  "hermes-phil-env.age".publicKeys = [ serverRoot ];
+  "hermes-i-env.age".publicKeys = [ serverRoot ];
+  "hermes-a-env.age".publicKeys = [ serverRoot ];
+  "hermes-l-env.age".publicKeys = [ serverRoot ];
 }
