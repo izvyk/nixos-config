@@ -221,9 +221,29 @@ in
 
   # Host side: push the journal into the box. The box can't reach the host,
   # so it can't pull anything else.
+  # One box only: there is a single upload unit.
   services.journald.upload = lib.mkIf hostJournal {
     enable = true;
     settings.Upload.URL = "http://${localAddress}:${toString journalPort}";
+  };
+  # Follows the box: a box restart (any deploy that changes it) stops the
+  # upload cleanly instead of resetting its connection, which fails the unit
+  # and alerts; it starts again with the box once journal-remote accepts.
+  # The cursor is saved (--save-state), so nothing is sent twice.
+  systemd.services.systemd-journal-upload = lib.mkIf hostJournal {
+    bindsTo = [ "container@${name}.service" ];
+    after = [ "container@${name}.service" ];
+    wantedBy = [ "container@${name}.service" ];
+    preStart = ''
+      for _ in $(seq 60); do
+        if (exec 3<>/dev/tcp/${localAddress}/${toString journalPort}) 2>/dev/null; then
+          exit 0
+        fi
+        sleep 1
+      done
+      echo "journal-remote in ${name} not reachable after 60 s" >&2
+      exit 1
+    '';
   };
 
   # A copy, not agenix's usual symlink into its generation directory: the box
