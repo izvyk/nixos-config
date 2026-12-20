@@ -416,5 +416,20 @@ in
     };
   };
 
+  # `fix-touchpad`: the Synaptics touchpad (I2C HID 06CB:CDB0) sometimes falls
+  # back to its plain mouse mode: the pointer moves, but no scrolling, no
+  # gestures. Seen 2026-12-20 after half-closing the lid (no suspend), with
+  # nothing in the kernel log. Reloading i2c_hid_acpi resets the device, and
+  # hid-multitouch switches it back to touchpad mode.
+  environment.systemPackages = [
+    (pkgs.writeShellApplication {
+      name = "fix-touchpad";
+      text = ''
+        doas /run/current-system/sw/bin/modprobe -r i2c_hid_acpi
+        doas /run/current-system/sw/bin/modprobe i2c_hid_acpi
+      '';
+    })
+  ];
+
   i18n.inputMethod.enable = false;
 }
