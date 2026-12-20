@@ -117,11 +117,15 @@ in
               provider = "claude-subscription-directsdk-experimental";
               default = model;
             };
-            # Never let the built-in Anthropic provider borrow Claude Code's
-            # login (~/.claude/.credentials.json) and call the API with it:
-            # Anthropic's terms don't allow a subscription in third-party
-            # apps. Hermes turns this off by itself while the subscription
-            # plugin is loaded; when the plugin failed to load, it didn't.
+            # Keeps the built-in Anthropic provider from borrowing Claude
+            # Code's login (~/.claude/.credentials.json) and calling the API
+            # with it: Anthropic's terms don't allow a subscription in
+            # third-party apps. Hermes turns this off by itself while the
+            # subscription plugin is loaded; when the plugin failed to load,
+            # it didn't. A guard against accidents, not against the agent,
+            # which can edit config.yaml until the next activation. It
+            # doesn't cover CLAUDE_CODE_OAUTH_TOKEN / ANTHROPIC_TOKEN or
+            # `hermes auth add anthropic`: none of those go in a box.
             auth.adopt_external_logins = false;
           }
           // lib.optionalAttrs (publicUrl != null) {
@@ -163,7 +167,9 @@ in
         # snapshots a provider plugin with copytree, which keeps the store's
         # read-only modes, then can't rename that copy into place (EACCES), and
         # the provider never registers. Back to extraPlugins once
-        # NousResearch/hermes-agent#158800 is fixed (PR #160409).
+        # NousResearch/hermes-agent#158800 is fixed (PR #160409); that deploy
+        # must also rm -rf this copy, or it keeps loading beside the new
+        # nix-managed-* link (same for a rollback past this commit).
         system.activationScripts.hermes-claude-subscription =
           let
             dir = "${config.services.hermes-agent.stateDir}/.hermes/plugins/claude-subscription-directsdk";
