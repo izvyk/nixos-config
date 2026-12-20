@@ -48,8 +48,8 @@
   publicUrl ? null,
   # Claude Code model alias for the subscription provider.
   model ? "sonnet",
-  # Push the host's journal into the box (systemd-journal-upload →
-  # systemd-journal-remote). It sees every log line of the host.
+  # Mount the host's journal read-only into the box. It sees every log line
+  # of the host.
   hostJournal ? false,
   # serviceConfig for container@<name>, merged over the shared limits.
   limits ? { },
@@ -57,7 +57,6 @@
 let
   hostAddress = "10.233.${toString subnet}.1";
   localAddress = "10.233.${toString subnet}.2";
-  journalPort = 19532;
   stateDir = "/var/lib/hermes"; # upstream's default
   hermesHome = "${stateDir}/.hermes";
 
@@ -109,7 +108,8 @@ in
     extraFlags = [
       "--no-new-privileges=yes"
       "--private-users-ownership=map"
-    ];
+    ]
+    ++ lib.optional hostJournal "--bind-ro=/var/log/journal:/var/log/host-journal:idmap";
     bindMounts = lib.optionalAttrs hasSecret {
       "/run/secrets" = {
         hostPath = secretDir;
@@ -206,44 +206,12 @@ in
       '';
       system.activationScripts.hermes-agent-setup.deps = [ "hermes-agent-symlink-guard" ];
 
-      # Receives the host's journal (hostJournal). HTTP only (nixpkgs'
-      # systemd has no GnuTLS): fine on the veth. The first upload may bring
-      # the whole history, so cap what the box keeps.
-      #   journalctl -D /var/log/journal/remote -u <unit>
-      services.journald.remote = lib.mkIf hostJournal {
-        enable = true;
-        port = journalPort;
-        settings.Remote.MaxUse = "2G";
-      };
-      users.users.hermes.extraGroups = lib.mkIf hostJournal [ "systemd-journal-remote" ];
+      # The host's journal, read-only (hostJournal, see extraFlags). Its
+      # files are root:systemd-journal 0640; the idmap mount shows them as the
+      # box's root and systemd-journal, which has the same fixed GID in both.
+      #   journalctl -D /var/log/host-journal -u <unit>
+      users.users.hermes.extraGroups = lib.mkIf hostJournal [ "systemd-journal" ];
     };
-  };
-
-  # Host side: push the journal into the box. The box can't reach the host,
-  # so it can't pull anything else.
-  # One box only: there is a single upload unit.
-  services.journald.upload = lib.mkIf hostJournal {
-    enable = true;
-    settings.Upload.URL = "http://${localAddress}:${toString journalPort}";
-  };
-  # Follows the box: a box restart (any deploy that changes it) stops the
-  # upload cleanly instead of resetting its connection, which fails the unit
-  # and alerts; it starts again with the box once journal-remote accepts.
-  # The cursor is saved (--save-state), so nothing is sent twice.
-  systemd.services.systemd-journal-upload = lib.mkIf hostJournal {
-    bindsTo = [ "container@${name}.service" ];
-    after = [ "container@${name}.service" ];
-    wantedBy = [ "container@${name}.service" ];
-    preStart = ''
-      for _ in $(seq 60); do
-        if (exec 3<>/dev/tcp/${localAddress}/${toString journalPort}) 2>/dev/null; then
-          exit 0
-        fi
-        sleep 1
-      done
-      echo "journal-remote in ${name} not reachable after 60 s" >&2
-      exit 1
-    '';
   };
 
   # A copy, not agenix's usual symlink into its generation directory: the box
