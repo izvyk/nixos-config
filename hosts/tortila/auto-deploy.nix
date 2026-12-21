@@ -72,7 +72,8 @@ let
         booted=$(readlink -f /run/booted-system/{initrd,kernel,kernel-modules})
         current=$(readlink -f /run/current-system/{initrd,kernel,kernel-modules})
         [ "$booted" = "$current" ] && return 0
-        if [ -n "$(systemctl list-units --state=active --no-legend 'btrfs-scrub@*')" ]; then
+        # .service: the btrfs-scrub@ timers are always active.
+        if [ -n "$(systemctl list-units --state=active --no-legend 'btrfs-scrub@*.service')" ]; then
           echo "New kernel waits for a reboot, but a scrub is running; next night."
           return 0
         fi
