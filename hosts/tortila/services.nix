@@ -195,7 +195,7 @@ in
       N8N_LISTEN_ADDRESS = "127.0.0.1";
       N8N_PORT = "5678";
       N8N_PROTOCOL = "http";
-      WEBHOOK_URL = "https://n8n.${cloudflare-domain}/";
+      WEBHOOK_URL = "https://hooks.${cloudflare-domain}/";
       N8N_EDITOR_BASE_URL = svc "n8n";
       N8N_RUNNERS_ENABLED = "true";
       N8N_RUNNERS_AUTH_TOKEN_FILE = config.age.secrets."n8n-runners-auth-token".path;

@@ -310,9 +310,9 @@ in
         # workflow в test-режиме и возвращают вывод в HTTP-ответе, что
         # может утекать секреты. Для отладки используйте tailnet-имя
         # (https://n8n.<tailnet>/webhook-test/…) — редактор доступен там
-        # и, за Cloudflare Access, на n8n-editor (ниже).
+        # и, за Cloudflare Access, на n8n.${cloudflare-domain} (ниже).
         # Остальное на этом хосте падает в `default = http_status:404` ниже.
-        "n8n.${cloudflare-domain}" = {
+        "hooks.${cloudflare-domain}" = {
           service = "http://127.0.0.1:5678";
           path = "^/webhook/";
         };
@@ -322,11 +322,11 @@ in
         # there because this repo is public), then their own n8n account.
         # cloudflared drops any request without a valid JWT for that
         # application (`access` option: hermes-web.nix). A hostname of its
-        # own, because n8n.${cloudflare-domain} takes webhooks from anyone.
+        # own, because hooks.${cloudflare-domain} takes webhooks from anyone.
         # NOTE: whoever can edit workflows can send requests from this host:
         # to its loopback services (AnkiConnect has no key), the LAN and the
         # tailnet. Admit only people trusted with that.
-        "n8n-editor.${cloudflare-domain}" = {
+        "n8n.${cloudflare-domain}" = {
           service = "http://127.0.0.1:5678";
           originRequest.access = {
             required = true;
