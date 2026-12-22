@@ -26,6 +26,7 @@ in
   "hermes-i-env.age".publicKeys = [ serverRoot ];
   "hermes-a-env.age".publicKeys = [ serverRoot ];
   "hermes-l-env.age".publicKeys = [ serverRoot ];
+  "hermes-e-env.age".publicKeys = [ serverRoot ];
   # Who lands in which box at hermes.netak.li (hosts/tortila/hermes-web.nix).
   "hermes-web-users.age".publicKeys = [ serverRoot ];
   # Each box's TELEGRAM_HOME_CHANNEL (hosts/tortila/hermes-box.nix).
@@ -33,4 +34,5 @@ in
   "hermes-i-home.age".publicKeys = [ serverRoot ];
   "hermes-a-home.age".publicKeys = [ serverRoot ];
   "hermes-l-home.age".publicKeys = [ serverRoot ];
+  "hermes-e-home.age".publicKeys = [ serverRoot ];
 }
