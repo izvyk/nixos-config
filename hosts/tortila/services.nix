@@ -189,7 +189,7 @@ in
     enable = true;
     environment = {
       # Backend is plaintext HTTP on loopback; TLS is terminated by
-      # tailscaled (tailnet) and cloudflared (public webhooks) in front.
+      # tailscaled (tailnet) and cloudflared (public webhooks, editor) in front.
       # Secure cookies require the browser-facing HTTPS scheme.
       N8N_SECURE_COOKIE = "true";
       N8N_LISTEN_ADDRESS = "127.0.0.1";
