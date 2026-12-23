@@ -17,7 +17,6 @@
 #                Telegram, and for those in webBoxes below the Webapp at
 #                https://hermes.<cloudflare-domain> with Google sign-in
 #                (hermes-web.nix).
-#   hermes-e     New, no secrets yet: no bot, no Webapp.
 #
 # All run on Philipp's Claude subscription for now, for his own tests:
 # Anthropic's terms allow it for its owner in Claude Code, not on behalf of
@@ -101,11 +100,6 @@ in
     (mkBox {
       name = "hermes-l";
       subnet = 6;
-      limits = family;
-    })
-    (mkBox {
-      name = "hermes-e";
-      subnet = 7;
       limits = family;
     })
   ];
