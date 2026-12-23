@@ -695,7 +695,10 @@ in
       # lanzaboote (modules/secure-boot.nix) installs systemd-boot and takes these
       # settings.
       systemd-boot.consoleMode = "keep";
-      systemd-boot.configurationLimit = 10;
+      # /boot is 508 MB and a kernel with its initrd takes about 88 MB.
+      # lanzaboote copies the new pair before it deletes the oldest, so 4
+      # needs room for 5 (440 MB); 5 would need 528 MB.
+      systemd-boot.configurationLimit = 4;
       # No editing the kernel command line at the boot menu: `init=/bin/sh`
       # there is a root shell as soon as the disk is unlocked.
       systemd-boot.editor = false;
