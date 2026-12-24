@@ -172,6 +172,13 @@ in
       # --single-instance, which opens its window in this process, ~65 ms
       # instead of ~340 ms for a new one (~150 MB resident). A restart closes
       # every kitty window, so a rebuild leaves it running (keep-old).
+      # After a reboot it brings back the saved windows
+      # (restore_session_after_logout in kitty.conf). --start-as=hidden would
+      # hide those too, so the startup session hides just its own window. It is
+      # saved as a normal one, hence it also hides itself when restored.
+      # toFile: the path depends only on the text. kitty restores windows only
+      # into an instance with the same arguments, and a writeText path would
+      # change with nixpkgs.
       systemd.user.services.kitty = {
         Unit = {
           Description = "kitty instance for new terminal windows";
@@ -180,7 +187,12 @@ in
           X-SwitchMethod = "keep-old";
         };
         Service = {
-          ExecStart = "${pkgs.unstable.kitty}/bin/kitty --single-instance --start-as=hidden";
+          # "-": if it fails, kitty still starts, with plain shells.
+          ExecStartPre = "-${pkgs.unstable.kitty}/bin/kitty +launch ${./kitty-resume-claude.py}";
+          ExecStart = "${pkgs.unstable.kitty}/bin/kitty --single-instance -o startup_session=${builtins.toFile "hidden.kitty-session" ''
+            os_window_state hidden
+            launch --allow-remote-control --remote-control-password '"" resize-os-window' /bin/sh -c 'kitten @ resize-os-window --self --action=hide; exec sleep infinity'
+          ''}";
           Restart = "on-failure";
         };
         Install.WantedBy = [ "graphical-session.target" ];

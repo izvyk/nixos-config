@@ -123,7 +123,16 @@ in
                     refresh_completions
                     ;;
                   b) doas ${nixos-rebuild} boot --store-path "$new" ;;
-                  r) doas ${nixos-rebuild} boot --store-path "$new" && doas ${systemctl} reboot ;;
+                  r)
+                    doas ${nixos-rebuild} boot --store-path "$new"
+                    # Through GNOME, so that apps hear of it and save their
+                    # state (kitty its windows); systemctl reboot kills them.
+                    if [ "''${XDG_CURRENT_DESKTOP:-}" = GNOME ]; then
+                      gnome-session-quit --reboot
+                    else
+                      doas ${systemctl} reboot
+                    fi
+                    ;;
                   *) echo "Nothing changed." ;;
                 esac
               ''

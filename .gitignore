@@ -27,6 +27,9 @@
 # Allow lua files
 !*.lua
 
+# Single scripts, by name.
+!hosts/buratino/kitty-resume-claude.py
+
 # ==========================================
 # 3. EXPLICIT RE-DENY (Overrides Allow)
 # ==========================================
