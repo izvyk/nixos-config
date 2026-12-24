@@ -1,4 +1,4 @@
-{ config, inputs, lib, pkgs, ... }:
+{ config, inputs, lib, pkgs, cloudflare-domain, ... }:
 # Casting filter for a friend (an actor): a reader account reads the chats
 # on the bot's own list and the castings that may fit him come from his bot.
 # Service, hardening and egress allowlist (Telegram, Cloudflare for Haimaker
@@ -55,6 +55,21 @@
     # also writes what a decision model can't: the repeat check. Silent for
     # him; /status and the log say so, casting-filter-llm-check tells me.
     settings.LLM_FALLBACK_MODEL = "meta/muse-ember-1.1 claude-sonnet-5-5";
+    # The Mini App with the profile (its page: worker/ in the bot's repo,
+    # deployed to Cloudflare by hand, see its README).
+    webappUrl = "https://casting.${cloudflare-domain}";
+  };
+
+  # Public on purpose (Access application "casting-profile (Telegram Mini
+  # App)": bypass, since Access denies hostnames without one): Telegram opens
+  # the page for the people the bot has invited. The Worker on this hostname answers
+  # everything but /api/profile itself and lets that one through only with
+  # Telegram's signature for this bot; the bot checks the signature again
+  # and who it is. A unix socket: no port, and the bot's IP filter stays
+  # as it is.
+  services.cloudflared.tunnels."81f0efdc-2c1f-4e98-a948-a598866e4039".ingress."casting.${cloudflare-domain}" = {
+    service = "unix:/run/casting-filter/web.sock";
+    path = "^/api/profile$";
   };
 
   # A model out of order for over half an hour (Decision 2: OpenRouter's
