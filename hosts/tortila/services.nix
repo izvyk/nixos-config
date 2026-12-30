@@ -19,6 +19,8 @@ in
   # Node exits with 143 (128 + SIGTERM) on a normal stop. Without this every
   # stop counts as a failure and sends an alert (monitoring.nix).
   systemd.services.homepage-dashboard.serviceConfig.SuccessExitStatus = [ 143 ];
+  # Same for transmute: with --init (below) a normal stop ends in 143.
+  systemd.services.docker-transmute.serviceConfig.SuccessExitStatus = [ 143 ];
   # The Next.js server binds process.env.HOSTNAME, 0.0.0.0 by default.
   systemd.services.homepage-dashboard.environment.HOSTNAME = "127.0.0.1";
 
@@ -285,7 +287,8 @@ in
         # The app runs as PID 1 and has no SIGTERM handler, so the kernel
         # drops the signal: every stop waited 10 s for docker's SIGKILL and
         # ended as a failure (137), i.e. an alert on each deploy. docker's
-        # init forwards the signal.
+        # init forwards the signal; the app then dies from it and tini exits
+        # 143 (128 + SIGTERM), hence SuccessExitStatus at the top.
         extraOptions = [ "--init" ];
         ports = [ "127.0.0.1:3313:3313" ];
         volumes = [
