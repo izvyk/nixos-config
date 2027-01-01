@@ -21,6 +21,7 @@
 !.gitignore
 !.gitattributes
 !README.md
+!CLAUDE.md
 !LICENSE
 !hosts/*/log-findings.md
 

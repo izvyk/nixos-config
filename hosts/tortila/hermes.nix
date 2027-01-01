@@ -9,9 +9,9 @@
 # The Hermes boxes (hermes-box.nix): one per person.
 #
 #   hermes-phil  Philipp's: reads this host's logs, prepares nixos-config
-#                changes on branches (never deploys: tortila takes only master
-#                signed with the FIDO key, auto-deploy.nix). Reached over the
-#                tailnet as svc:hermes-app (network.nix).
+#                changes as pull requests (never deploys: tortila takes only
+#                what Philipp signed or merged, auto-deploy.nix). Reached over
+#                the tailnet as svc:hermes-app (network.nix).
 #   hermes-i, hermes-a, hermes-l
 #                The family's, by first letters: dad, mom, sister.
 #                Telegram, and for those in webBoxes below the Webapp at
@@ -39,8 +39,12 @@
 #   2. As root on tortila: machinectl shell hermes@<box>, then
 #        claude auth login
 # For hermes-phil also, as hermes: ssh-keygen -t ed25519 (→ deploy key with
-# write access on GitHub; protect master there) and
+# write access on GitHub; a ruleset there keeps it off master) and
 #   git clone git@github.com:izvyk/nixos-config.git ~/workspace/nixos-config
+# A deploy key can't open pull requests. For that, after the ruleset: a
+# fine-grained token for this repo with "Pull requests: write" and nothing
+# else ("Contents: write" could merge, i.e. deploy), given on stdin to
+#   gh auth login --hostname github.com --git-protocol ssh --with-token
 let
   # Boxes with a Webapp at https://hermes.<cloudflare-domain>. Who lands in
   # which is in secrets/hermes-web-users.age (hermes-web.nix): this repo is
