@@ -45,12 +45,6 @@
     # against ~$0.0004 billed): the key's budget is $10 to be safe.
     settings.DECISION_BASE_URL = "https://api.haimaker.ai/v1";
     settings.DECISION_PATH = "/systemone";
-    # A short check of each post for everyone before the full ones (the bot's
-    # gate.py): is anyone sought, which sex, what age. In a week of December
-    # 2026 those made 62% of 3833 full checks a "no". "log" skips nothing: it
-    # logs what it would skip and where the full check disagrees (DIFFERS),
-    # at the price of one short request a post. "on", if that log is good.
-    settings.GATE = "log";
     # The application bot on Claude Sonnet (ANTHROPIC_API_KEY, high effort):
     # a reply must be exact, and there are only a couple a day (~$0.05
     # each). Its fallback is ember (its own APPLY_LLM_API_KEY).
