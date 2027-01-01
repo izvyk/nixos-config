@@ -56,7 +56,7 @@
     # him; /status and the log say so, casting-filter-llm-check tells me.
     settings.LLM_FALLBACK_MODEL = "meta/muse-ember-1.1 claude-sonnet-5-5";
     # The Mini App with the profile (its page: worker/ in the bot's repo,
-    # deployed to Cloudflare by hand, see its README).
+    # which Cloudflare deploys on a push to its main, see its README).
     webappUrl = "https://casting.${cloudflare-domain}";
   };
 
