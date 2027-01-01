@@ -51,6 +51,9 @@ in
 
   # NixOS module for the inside of a box.
   guest = {
+    # As on the host (default.nix): a package's broken docs fail the deploy.
+    documentation.doc.enable = false;
+
     # Client side only: the host's daemon does the building.
     nix = {
       settings = {

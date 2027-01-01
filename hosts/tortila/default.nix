@@ -216,6 +216,11 @@ in
 
   programs.fish.enable = true;
 
+  # No /share/doc of the packages (man pages stay): nobody reads it here, and
+  # it must be built. On 1.1.2027 Python 3.14.11's didn't build in the
+  # channel, and that failed every deploy. The containers: agent-box.nix.
+  documentation.doc.enable = false;
+
   environment.systemPackages = with pkgs; [
     btop
     agenix
