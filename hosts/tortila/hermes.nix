@@ -38,13 +38,17 @@
 #          TELEGRAM_HOME_CHANNEL=<the owner's telegram id>
 #   2. As root on tortila: machinectl shell hermes@<box>, then
 #        claude auth login
-# For hermes-phil also, as hermes: ssh-keygen -t ed25519 (→ deploy key with
-# write access on GitHub; a ruleset there keeps it off master) and
-#   git clone git@github.com:izvyk/nixos-config.git ~/workspace/nixos-config
-# A deploy key can't open pull requests. For that, after the ruleset: a
-# fine-grained token for this repo with "Pull requests: write" and nothing
-# else ("Contents: write" could merge, i.e. deploy), given on stdin to
-#   gh auth login --hostname github.com --git-protocol ssh --with-token
+# For hermes-phil also, as hermes, to open pull requests for nixos-config:
+#   gh auth login --hostname github.com --git-protocol https --web
+#     (enter the code signed in as ne-tak-li, the agents' own account, never
+#     as izvyk: that would give the box Philipp's account)
+#   gh auth setup-git
+#   gh repo fork izvyk/nixos-config --clone=false
+#   git clone https://github.com/izvyk/nixos-config.git ~/workspace/nixos-config
+#   git -C ~/workspace/nixos-config remote add fork \
+#     https://github.com/ne-tak-li/nixos-config.git
+# No deploy key: it could push to master, i.e. deploy (auto-deploy.nix). And
+# don't make ne-tak-li a collaborator: that always comes with write access.
 let
   # Boxes with a Webapp at https://hermes.<cloudflare-domain>. Who lands in
   # which is in secrets/hermes-web-users.age (hermes-web.nix): this repo is

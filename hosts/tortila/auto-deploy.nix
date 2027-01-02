@@ -10,10 +10,13 @@
 #                 next night while a btrfs scrub runs.
 #
 # So whoever takes over his GitHub account, or a token of his that can merge,
-# has root here. Agents get a deploy key, which pushes branches (a ruleset on
-# GitHub must keep it off master), and at most a token that opens pull
-# requests but can't merge (hermes.nix). buratino's upd knows nothing of
-# merges: it still wants a signed tip.
+# has root here. So does whoever can push to master: GitHub makes a test merge
+# of every open pull request, signed by GitHub and with him as the author if
+# he opened it, and pushing that one may pass for his merge. A deploy key with
+# write access can: it counts as him and bypassed the ruleset on master
+# (1.1.2027). So agents get no key or token for this repo at all, only an
+# account of their own that opens pull requests from a fork (hermes.nix).
+# buratino's upd knows nothing of merges: it still wants a signed tip.
 #
 # A switch after which tortila is off the tailnet or can't reach GitHub is
 # taken back (online below). That doesn't see everything: a firewall that

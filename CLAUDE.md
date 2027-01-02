@@ -14,18 +14,19 @@ is deployed, so don't push to `master` and don't try to get around this.
 
 If you are an agent working on a branch:
 
-1. Start from a fresh `origin/master`; push to `agent/<topic>`. One topic per
-   branch, no unrelated clean-ups.
+1. Start from a fresh `origin/master`, one topic per branch
+   (`agent/<topic>`), no unrelated clean-ups. Push the branch to the fork of
+   the agents' own GitHub account, `ne-tak-li/nixos-config` (remote `fork`).
+   That account has no rights in this repo, and must not get any.
 2. Before pushing, build what you changed:
    `nix build --no-link .#nixosConfigurations.tortila.config.system.build.toplevel`
    (or `buratino`). If that can't be done, say so.
-3. Open a pull request (`gh pr create --base master --head agent/<topic>`; if
-   `gh` can't, give the link
-   `https://github.com/izvyk/nixos-config/compare/master...agent/<topic>?expand=1`).
-   Put into it and into your reply, in a few plain sentences: what changes, what could break, what you did
-   not check. Philipp often decides from this text alone, on a phone. Name
-   changes to SSH, network, firewall, Tailscale, secrets, auto-deploy or the
-   agent boxes first.
+3. Open a pull request:
+   `gh pr create --repo izvyk/nixos-config --base master --head ne-tak-li:agent/<topic>`.
+   Put into it and into your reply, in a few plain sentences: what changes,
+   what could break, what you did not check. Philipp often decides from this
+   text alone, on a phone. Name changes to SSH, network, firewall, Tailscale,
+   secrets, auto-deploy or the agent boxes first.
 4. He merges with "Create a merge commit". Squash and rebase merges are
    refused by tortila.
 
